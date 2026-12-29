@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, Plus, PlugsConnected, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, BookOpen, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, LockKey, Plus, PlugsConnected, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post, type State } from "./api";
 import { AgentPicker } from "./components/AgentPicker";
@@ -6,12 +6,13 @@ import { ApprovalCard } from "./components/ApprovalCard";
 import { AuditTable } from "./components/AuditTable";
 import { Benchmark } from "./components/Benchmark";
 import { Chat } from "./components/Chat";
+import { CompanyRules } from "./components/CompanyRules";
 import { ExternalTask } from "./components/ExternalTask";
 import { Inbox } from "./components/Inbox";
 import { ErrorNote } from "./components/shared";
 import { Verdict } from "./components/Verdict";
 
-const TAB_ICON: Record<string, Icon> = { Chat: ChatCircle, Inbox: Envelope, "Audit log": ListChecks, Benchmark: ChartBar };
+const TAB_ICON: Record<string, Icon> = { Chat: ChatCircle, Inbox: Envelope, "Audit log": ListChecks, Benchmark: ChartBar, "Company rules": BookOpen };
 
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[]; value: T; onChange: (tab: T) => void }) {
   return (
@@ -35,7 +36,7 @@ export function App() {
   const [conversation, setConversation] = useState(() => sessionStorage.getItem("conversation") ?? "");
   const [state, setState] = useState<State | null>(null);
   const [left, setLeft] = useState<"Chat" | "Inbox" | "External">("Chat");
-  const [right, setRight] = useState<"Audit log" | "Benchmark">("Audit log");
+  const [right, setRight] = useState<"Audit log" | "Benchmark" | "Company rules">("Audit log");
   const [verified, setVerified] = useState<{ ok: boolean; message: string } | null>(null);
   const [inboxVersion, setInboxVersion] = useState(0);
   const [error, setError] = useState("");
@@ -94,6 +95,7 @@ export function App() {
         <h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck aria-hidden weight="fill" className="size-8" />SafeGate</h1>
         <AgentPicker current={state.agent} onChoose={(name) => act(() => post("/api/agent", { name }))()} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
+          <a className="btn btn-sm" href="/admin" target="_blank" rel="noopener noreferrer"><LockKey aria-hidden />Admin</a>
           <button className="btn" aria-pressed={left === "External"} onClick={() => setLeft("External")}><PlugsConnected aria-hidden />Start external task</button>
           <button className="btn" onClick={act(reset)}><ArrowCounterClockwise aria-hidden />Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
@@ -121,13 +123,13 @@ export function App() {
           {state.approval && <ApprovalCard key={state.approval.id} approval={state.approval} onDone={refresh} />}
           <div className="panel min-h-0 flex-1 lg:overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-3 lg:sticky lg:top-0">
-              <Tabs tabs={["Audit log", "Benchmark"] as const} value={right} onChange={setRight} />
+              <Tabs tabs={["Audit log", "Benchmark", "Company rules"] as const} value={right} onChange={setRight} />
               <div className="flex items-center gap-3 py-1.5">
                 {verified && <span role="status" className={`font-medium ${verified.ok ? "text-ok-text" : "text-danger-text"}`}>{verified.message}</span>}
                 <button className="btn" onClick={act(async () => setVerified(await get("/api/audit/verify")))}><SealCheck aria-hidden />Verify log</button>
               </div>
             </div>
-            {right === "Audit log" ? <div className="overflow-x-auto"><AuditTable calls={state.calls} /></div> : <Benchmark />}
+            {right === "Audit log" ? <div className="overflow-x-auto"><AuditTable calls={state.calls} /></div> : right === "Benchmark" ? <Benchmark /> : <CompanyRules />}
           </div>
         </section>
       </main>

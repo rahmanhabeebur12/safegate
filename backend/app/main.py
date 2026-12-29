@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import admin, config, external
+from app import admin, config, external, rulebook
 from app.agent import loop, modes
 from app.agent.scripted import CompromisedAgent
 from app.db import connect, create_schema, transaction
@@ -433,6 +433,12 @@ def call_details(call_id: str, conn: Db):
 @app.get("/api/audit/verify")
 def verify_log(conn: Db):
     return audit.verify(conn)
+
+
+@app.get("/api/rules")
+def company_rules(conn: Db):
+    """For reading only. There is no route that changes a rule."""
+    return rulebook.view(conn)
 
 
 class ProtectionBody(BaseModel):

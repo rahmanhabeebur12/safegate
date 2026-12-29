@@ -24,7 +24,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
-**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 297.
+**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 301.
 
 **Check the real agent:** `cd backend && .venv/bin/python -m eval.live_check`. This uses your Gemini quota.
 
@@ -62,6 +62,7 @@ agent ── tool call ──> proxy ── resolve names ── trace origins �
 | `backend/app/tools` | The six tools. Only `gate/proxy.py` may import them, and a test checks this. |
 | `backend/app/external.py`, `backend/mcp_server.py` | Tasks and tokens for outside agents, and the MCP server they connect to |
 | `backend/hacked_agent.py` | The simulated hacked agent for the MCP demo |
+| `backend/app/rulebook.py` | The rules in plain English for the "Company rules" tab. The engine never reads it. |
 | `backend/app/admin.py` | Admin password check, login limit and sessions |
 | `backend/eval` | The benchmark and its scenarios |
 | `frontend/src` | The page |
@@ -74,9 +75,15 @@ Three ideas matter most:
 
 The line under the counters shows the latest tool call: what the scanner found in everything read before it in that chat, the verdict and the rules that decided it.
 
+## Company rules
+
+The "Company rules" tab, beside "Audit log" and "Benchmark", lists every engine rule in plain English with its verdict and the name used in the audit log. It also shows which files are PUBLIC or CONFIDENTIAL and who counts as an employee, read from the database. It is read only; editing by an admin is planned.
+
+The descriptions are written by hand. A test compares their names and verdicts with the engine's source code and fails if they differ. It cannot check that the wording is right, so update the text when a rule's meaning changes.
+
 ## Admin board
 
-Set `ADMIN_PASSWORD` in `.env`, restart, and open http://localhost:8000/admin. Choose a long password. Without one, the board is disabled.
+Set `ADMIN_PASSWORD` in `.env`, restart, and press "Admin" in the top bar or open http://localhost:8000/admin. Choose a long password. Without one, the board is disabled.
 
 1. **The user** presses "Forward to admin" on a blocked row and can add a reason. Each blocked call can be forwarded once, and it stays blocked while waiting. The row then shows "Waiting for admin", "Kept blocked" or "Released once".
 2. **The admin** sees the request, exact action, recipient, sensitivity, the source of each value, scanner result, rule, risk and the user's reason. A red box warns when confidential data would leave the company or a value came from untrusted content.

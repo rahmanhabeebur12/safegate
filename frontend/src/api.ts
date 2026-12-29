@@ -62,6 +62,10 @@ export type AdminRow = {
 };
 export type AdminBoard = { queue: AdminRow[]; blocked: AdminRow[]; history: AdminRow[] };
 export type AdminCall = CallDetails & { warnings: string[] };
+export type Rulebook = {
+  rules: { decision: Decision; rule: string; text: string }[]; files: { name: string; sensitivity: string }[];
+  employees: { name: string; email: string }[]; former: { name: string; email: string }[];
+};
 export type AdminSession = { enabled: boolean; csrf: string | null };
 
 export const MCP_AGENT = "External agent (MCP)";

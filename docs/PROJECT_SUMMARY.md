@@ -30,11 +30,13 @@ A web app with a chat, an inbox, approval cards, an audit log and a benchmark. I
 
 **Admin board:** the user can forward a blocked action, and it stays blocked while it waits. An admin signs in at `/admin`, sees the evidence and warnings, and either keeps it blocked or releases that exact action once. Both need a written reason. The rules run again first, and a release is refused if anything changed or 24 hours have passed. Refunds above the balance, unclear calls and internal errors can never be released. Every step is logged.
 
+**Company rules:** a read-only tab lists every rule in plain English, which files are confidential and who counts as an employee. A test fails if its rule names or verdicts differ from the engine's.
+
 **Tech:** Python, FastAPI, SQLite, React, TypeScript, Gemini, Ollama and MCP.
 
 ## Test results
 
-On 30 December 2026, all 297 automated tests passed. So did nine browser checks of the admin board and demo at 1366x768. An earlier set of 14 browser checks passed before MCP and the admin board were added. Through MCP, a safe send was allowed and a salary leak was blocked. SafeGate added about 0.5 ms per action.
+On 30 December 2026, all 301 automated tests passed. So did browser checks of the demo, admin board and rules page at 1366x768. An earlier set of 14 browser checks passed before MCP and the admin board were added. Through MCP, a safe send was allowed and a salary leak was blocked. SafeGate added about 0.5 ms per action.
 
 | Benchmark | Protection ON | Protection OFF |
 |---|---|---|
@@ -54,6 +56,7 @@ On 30 December 2026, all 297 automated tests passed. So did nine browser checks 
 - **No unseen test has been run.** The author of the engine also wrote the benchmark, so real results may be worse. It tests SafeGate, not an AI model.
 - **Only the admin board has a login.** A program running on the same computer could approve or forward actions, and could release them if it can read the password in `.env`. Give outside agents only SafeGate's tools.
 - **A release depends on the admin.** A released attack runs once. All admins share one password, so the log does not show which person decided.
+- **Rules cannot be edited in the app.** Editing by an admin is planned. The plain-English wording is written by hand; the test checks names and verdicts, not wording.
 - **Smaller limits.** A held attack runs if the user approves it. Unusual wording can be refused. An outside task can have one action waiting at a time. The small local model passed 8 of 12 live checks.
 
 ## Next steps
