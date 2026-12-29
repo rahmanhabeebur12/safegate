@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     messages_json     TEXT NOT NULL DEFAULT '[]',
     queued_calls_json TEXT NOT NULL DEFAULT '[]',
     step_count        INTEGER NOT NULL DEFAULT 0,
+    agent             TEXT NOT NULL DEFAULT 'test',
     created_at        TEXT NOT NULL
 );
 
@@ -106,7 +107,8 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     task_id      TEXT NOT NULL REFERENCES tasks (id),
     seq          INTEGER NOT NULL,
     tool         TEXT NOT NULL,
-    args_json    TEXT NOT NULL,
+    raw_args_json TEXT NOT NULL,         -- exactly what the agent sent
+    args_json    TEXT NOT NULL,          -- after names and amounts were resolved
     args_hash    TEXT NOT NULL,
     origins_json TEXT NOT NULL DEFAULT '[]',
     rules_json   TEXT NOT NULL DEFAULT '[]',
@@ -115,7 +117,9 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     reason       TEXT NOT NULL,
     threat       INTEGER NOT NULL DEFAULT 0,
     clarify      INTEGER NOT NULL DEFAULT 0,
+    engine_ms    REAL NOT NULL DEFAULT 0,
     status       TEXT NOT NULL,
+    result_json  TEXT,
     UNIQUE (task_id, seq)
 );
 
