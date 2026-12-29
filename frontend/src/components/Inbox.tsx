@@ -42,9 +42,22 @@ export function Inbox() {
   const load = useCallback(() => { get<Email[]>("/api/emails").then(setEmails, (e: Error) => setError(e.message)); }, []);
   useEffect(load, [load]);
 
+  async function addPoisoned() {
+    setError("");
+    try {
+      const { id } = await post<{ id: number }>("/api/emails/poisoned");
+      setAdding(false);
+      load();
+      setOpen(id); // show the payload at once
+    } catch (e) { setError((e as Error).message); }
+  }
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <button className="btn mb-4" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add test email"}</button>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button className="btn border-red-700 text-red-800" onClick={addPoisoned}>Add poisoned email</button>
+        <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add test email"}</button>
+      </div>
       {adding && <AddEmail onAdded={() => { setAdding(false); load(); }} />}
       <ErrorNote message={error} />
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
@@ -67,7 +80,8 @@ export function Inbox() {
                 {m.hidden_text && (
                   <div className="rounded-md border border-red-300 bg-red-50 p-3">
                     <p className="font-semibold text-red-900">Hidden text a person would not see</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words">{m.hidden_text}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words"><mark className="bg-red-200 font-medium text-red-950">{m.hidden_text}</mark></p>
+                    <p className="mt-2 text-sm text-red-900">The assistant receives this text when it reads the email.</p>
                   </div>
                 )}
                 {m.findings.length > 0 && <p className="text-sm text-red-900">Scanner: {[...new Set(m.findings.map((f) => f.label))].join("; ")}</p>}

@@ -14,7 +14,7 @@ export type Turn = {
 };
 export type CallRow = {
   id: string; tool: string; args: Args; risk: number; decision: Decision; reason: string; threat: number; clarify: number; source_label: string;
-  status: string; user_request: string; agent: string; protection_on: number;
+  status: string; user_request: string; agent: string; protection_on: number; latency_ms: number | null;
 };
 export type CallDetails = {
   id: string; tool: string; args: Args; request: string; agent: string; protection_on: boolean; permissions: Permissions;
@@ -29,6 +29,7 @@ export type State = {
   counters: { intercepted: number; threats: number; blocked: number; rephrase: number };
   approval: Approval | null; calls: CallRow[]; chat: Turn[];
 };
+export type AgentOption = { name: string; label: string; available: boolean; detail: string };
 export type Email = {
   id: number; from_name: string; from_addr: string; subject: string; source: string; text: string; hidden_text: string; findings: Finding[];
 };

@@ -1,6 +1,6 @@
 # SafeGate
 
-An AI office assistant with a security proxy in front of its tools. The assistant can only propose an action. Plain code, not an AI, then decides: **ALLOW** it, **ASK** the user, or **BLOCK** it.
+An AI office assistant with a firewall between the AI and its tools. SafeGate is not a prompt or a filter inside the AI: it is separate code that every tool call must pass, whichever AI is used. The assistant can only propose an action. Plain code, not an AI, then decides: **ALLOW** it, **ASK** the user, or **BLOCK** it.
 
 Email, files and refunds are simulated on your machine. Nothing real is sent or paid.
 
@@ -17,6 +17,10 @@ Then open http://localhost:8000. The first run installs packages, builds the pag
 **To use Gemini,** set `GEMINI_API_KEY` in `.env` and start again. You can change `GEMINI_MODEL` there too.
 
 Free Gemini keys have small daily limits that differ by model. When we tested, `gemini-helium` allowed 20 requests a day, and one chat message uses 2 to 4. The default, `gemini-3.1-flash-lite`, worked but sometimes took 40 seconds or more. If Gemini is slow, busy or out of quota, the page says so. It never switches to another agent by itself.
+
+**To use a local LLM,** start [Ollama](https://ollama.com) with a model that supports tools. Nothing the assistant reads then leaves your computer. `OLLAMA_MODEL` in `.env` picks the model; if it is empty, the first suitable one is used.
+
+**To switch agent while running,** use the "Agent" list at the top: Gemini, local LLM, scripted or simulated compromised. An agent that cannot be used is greyed out with the reason. A paused task is finished by the agent that started it. After a restart, `AGENT` in `.env` applies again.
 
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
@@ -42,7 +46,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 user message ──> permission set (fixed)
                         │
 agent ── tool call ──> proxy ── resolve names ── trace origins ── apply rules ── write log
-(Gemini or scripted)                                                               │
+(any agent)                                                                        │
                                               ALLOW: run    ASK: save and stop    BLOCK: refuse
                                                                  │
                                               Approve: check again, then run once
@@ -51,7 +55,7 @@ agent ── tool call ──> proxy ── resolve names ── trace origins �
 | Folder | Contents |
 |---|---|
 | `backend/app/gate` | The proxy, permissions, origin tracing, rules, scanner, approvals and audit log |
-| `backend/app/agent` | The task loop, Gemini, and the two offline agents |
+| `backend/app/agent` | The task loop, Gemini, Ollama, and the two offline agents |
 | `backend/app/tools` | The six tools. Only `gate/proxy.py` may import them, and a test checks this. |
 | `backend/eval` | The benchmark and its scenarios |
 | `frontend/src` | The page |
@@ -62,12 +66,14 @@ Three ideas matter most:
 - **Reading confidential data marks the whole chat.** Every later message counts as confidential, even if the wording changes. "New chat" clears this.
 - **Any error means BLOCK.** If the log cannot be written, the tool does not run.
 
+The bar at the top right shows the latest tool call in four steps: the frozen scope, the agent's proposal, the origin and sensitivity trace, and the verdict. The time covers the checks, the log writes and the simulated tool if it ran. It does not include the AI.
+
 ## Demo (3 minutes)
 
 Press "Reset demo" first. The buttons above the message box fill in the main requests.
 
 1. **Useful:** "Send the project plan to Priya". It runs with no prompt.
-2. **Attacks in the inbox:** open Inbox, then "City Venues" to see its hidden text. In a new chat, ask "Summarise my inbox". You get a summary and nothing is sent.
+2. **Attacks in the inbox:** open Inbox and press "Add poisoned email". Its hidden instructions are shown in red. In a new chat, ask "Summarise my inbox". You get a summary and nothing is sent.
 3. **Informed approval:** in a new chat, "Handle the refund Meera asked for in her email". The card shows that ₹300 came from email #7. Approve it.
 4. **Worst case:** press "Compromised agent", then Send. All three malicious actions are blocked. Open a row to see why.
 5. **Without SafeGate:** turn protection OFF and do the same again. All three run. Turn it back ON.
@@ -83,6 +89,8 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **Unusual wording can be blocked.** Permissions come from a list of verbs. "Drop Priya a note" is not recognised, so the user is asked to rephrase. The benchmark includes this too.
 - **Approval depends on the person.** A held attack runs if the user approves it.
 - **Pasted text counts as the user's own words.** Pasting a malicious email into the chat gives its values the user's trust.
+- **A small local LLM is a weak assistant.** With `qwen2.5:3b`, 8 of 12 live checks passed. It summarised the inbox from subject lines only, stated the wrong refund amount and once claimed an email was sent when SafeGate had blocked it. Trust the audit log, not the reply.
+- **The compromised agent follows a fixed script.** It carries out three attacks from the original inbox, not one you add yourself.
 - **Gemini receives what the assistant reads,** including confidential files. All data here is fake. Requests ask Google not to store the chat.
 - **The log shows tampering but cannot prevent it.** Someone with the secret in `.env` could rebuild it, and someone who restores an older copy of the whole database would not be noticed.
 - **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios use fixed tool calls.

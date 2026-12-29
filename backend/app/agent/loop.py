@@ -6,6 +6,7 @@ queued_calls[0] is always the call being handled.
 """
 import json
 import sqlite3
+import time
 
 from app.agent.base import Agent, AgentError
 from app.gate import approvals, audit, proxy
@@ -66,7 +67,11 @@ def _run(conn, task_id: str, agent: Agent) -> None:
             if calls_made >= MAX_CALLS:
                 return stop(conn, task_id, "I stopped because this task needed too many actions.")
             calls_made += 1
+            started = time.perf_counter()
             outcome = proxy.submit(conn, task_id, queue[0]["name"], queue[0]["args"])
+            # The whole proxy call: checks, log writes and the simulated tool. No AI time.
+            conn.execute("UPDATE tool_calls SET latency_ms = ? WHERE id = ?",
+                         ((time.perf_counter() - started) * 1000, outcome["call_id"]))
             if outcome["status"] == "PENDING":
                 return
             _answer(messages, queue, outcome["for_agent"])

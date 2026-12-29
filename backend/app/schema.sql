@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     clarify      INTEGER NOT NULL DEFAULT 0,
     source_label TEXT NOT NULL DEFAULT '',   -- shown to people; never used in a decision
     content_seen INTEGER NOT NULL DEFAULT 0,  -- last content_items.id when this was decided
+    latency_ms   REAL,                       -- time in the proxy; shown to people only
     status       TEXT NOT NULL,
     result_json  TEXT,
     UNIQUE (task_id, seq)

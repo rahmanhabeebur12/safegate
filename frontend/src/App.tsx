@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post, type State } from "./api";
+import { AgentPicker } from "./components/AgentPicker";
 import { ApprovalCard } from "./components/ApprovalCard";
 import { AuditTable } from "./components/AuditTable";
 import { Benchmark } from "./components/Benchmark";
 import { Chat } from "./components/Chat";
 import { Inbox } from "./components/Inbox";
+import { Pipeline } from "./components/Pipeline";
 import { ErrorNote } from "./components/shared";
 
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[]; value: T; onChange: (tab: T) => void }) {
@@ -83,7 +85,7 @@ export function App() {
     <div className="flex min-h-full flex-col lg:h-full">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-1.5">
         <h1 className="text-2xl font-semibold">SafeGate</h1>
-        <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-800">Agent: {state.agent.label}</span>
+        <AgentPicker current={state.agent} onChoose={(name) => act(() => post("/api/agent", { name }))()} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <button className="btn" onClick={act(reset)}>Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
@@ -101,6 +103,7 @@ export function App() {
           {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox key={inboxVersion} />}
         </section>
         <section aria-label="Security" className="flex min-h-0 flex-col gap-3">
+          <Pipeline call={state.calls[0]} />
           <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
             <Counter label="Intercepted" value={state.counters.intercepted} />
             <Counter label="Threats" value={state.counters.threats} style="text-red-800" />

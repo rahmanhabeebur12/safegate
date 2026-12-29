@@ -24,6 +24,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
 ADDED_COLUMNS = [
     ("content_items", "external_sender", "INTEGER NOT NULL DEFAULT 0"),
     ("tool_calls", "source_label", "TEXT NOT NULL DEFAULT ''"),
+    ("tool_calls", "latency_ms", "REAL"),
 ]
 
 

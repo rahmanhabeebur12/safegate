@@ -39,7 +39,7 @@ export function ApprovalCard({ approval, onDone }: { approval: Approval; onDone:
       <td colSpan={2} className="whitespace-pre-wrap break-words py-1 font-semibold">{value || "(empty)"}</td></tr>
   );
   return (
-    <section aria-label="Approval needed" className="flex max-h-[75vh] shrink-0 flex-col rounded-lg border-4 border-amber-400 bg-white lg:max-h-[calc(100%-7.5rem)]">
+    <section aria-label="Approval needed" className="flex max-h-[75vh] shrink-0 flex-col rounded-lg border-4 border-amber-400 bg-white lg:max-h-none lg:min-h-0 lg:shrink">
       <div className="flex items-baseline justify-between gap-3 bg-amber-400 px-3 pb-1 text-black">
         <h2 className="text-xl font-bold">Approve? {toolName(call.tool)}</h2>
         <span className="shrink-0 tabular-nums">Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>

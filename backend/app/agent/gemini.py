@@ -106,15 +106,21 @@ class GeminiAgent:
 
 
 def _steps(messages: list[dict]) -> list[dict]:
+    """The chat for Gemini. Another agent's tool calls carry none of the data Gemini
+    needs to accept them, so only the text of that agent's turns is kept."""
     steps: list[dict] = []
+    own_calls: set[str] = set()
     for message in messages:
         if message["role"] == "user":
             steps.append({"type": "user_input", "content": [{"type": "text", "text": message["text"]}]})
         elif message["role"] == "tool":
+            if message["id"] not in own_calls:
+                continue
             steps.append({"type": "function_result", "name": message["name"], "call_id": message["id"],
                           "result": [{"type": "text", "text": json.dumps(message["result"], ensure_ascii=False)}]})
         elif (message.get("raw") or {}).get("provider") == "gemini":
             steps += message["raw"]["steps"]
+            own_calls |= {c["id"] for c in message["calls"]}
         elif message["text"]:
             steps.append({"type": "model_output", "content": [{"type": "text", "text": message["text"]}]})
     return steps
