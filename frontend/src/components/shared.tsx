@@ -31,6 +31,10 @@ export function Highlighted({ text, findings }: { text: string; findings: Findin
   return <>{text.split(pattern).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-red-200 px-0.5 text-red-950">{part}</mark> : part))}</>;
 }
 
+export function SourceLabel({ label }: { label: string }) {
+  return label ? <span className="inline-block rounded border border-amber-600 bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-950">{label}</span> : null;
+}
+
 export function ErrorNote({ message }: { message: string }) {
   return message ? <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-900">{message}</p> : null;
 }

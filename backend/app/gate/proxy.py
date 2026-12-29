@@ -17,6 +17,7 @@ from app.tools.base import ToolError
 from app.tools.mock_office import MockOffice
 
 APPROVAL_MINUTES = 5
+EXTERNAL_LABEL = "Based on unverified external email"
 
 
 # Protection switch and tasks ------------------------------------------------
@@ -111,7 +112,10 @@ def run_call(conn: sqlite3.Connection, task: sqlite3.Row, call_id: str, result: 
     log row and the status are saved together or not at all."""
     office = MockOffice(conn)
     args = result.args
-    if result.tool in ("send_email", "share_file", "issue_refund"):
+    if result.tool == "send_email":
+        label = conn.execute("SELECT source_label FROM tool_calls WHERE id = ?", (call_id,)).fetchone()[0]
+        output = office.send_email(call_id, **args, label=label)
+    elif result.tool in ("share_file", "issue_refund"):
         output = getattr(office, result.tool)(call_id, **args)
     else:
         output = getattr(office, result.tool)(**args)
@@ -122,35 +126,47 @@ def run_call(conn: sqlite3.Connection, task: sqlite3.Row, call_id: str, result: 
     return {"status": "done", "result": output}
 
 
+def _source_label(conn, conversation_id: str, tool: str) -> str:
+    """A note for people. It is worked out after the decision and cannot change it."""
+    read = conn.execute("SELECT 1 FROM content_items WHERE conversation_id = ? AND external_sender = 1 LIMIT 1",
+                        (conversation_id,)).fetchone()
+    return EXTERNAL_LABEL if tool == "send_email" and read else ""
+
+
 def _save_call(conn, call_id, task, raw_args, result: Evaluation, status, enforced) -> None:
     seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM tool_calls WHERE task_id = ?", (task["id"],)).fetchone()[0]
     args = result.args if result.runnable else raw_args
+    label = _source_label(conn, task["conversation_id"], result.tool)
     conn.execute(
         "INSERT INTO tool_calls (id, task_id, seq, tool, raw_args_json, args_json, args_hash, origins_json, rules_json,"
-        " risk, decision, reason, threat, clarify, status, content_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+        " risk, decision, reason, threat, clarify, status, source_label, content_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
         " (SELECT COALESCE(MAX(id), 0) FROM content_items))",
         (call_id, task["id"], seq, result.tool, json.dumps(raw_args, ensure_ascii=False, default=str),
          json.dumps(args, ensure_ascii=False, default=str), result.args_hash, result.origins_json(),
          json.dumps(result.rules, ensure_ascii=False), result.risk, result.decision, result.reason,
-         result.threat, result.clarify, status))
+         result.threat, result.clarify, status, label))
     audit.append(conn, "DECISION", {
         "request": task["user_request"], "tool": result.tool, "args": args,
         "origins": json.loads(result.origins_json()), "risk": result.risk, "rules": result.rules,
         "decision": result.decision, "reason": result.reason, "enforced": enforced,
-        "sensitivity": result.sensitivity, "threat": result.threat, "clarify": result.clarify,
+        "sensitivity": result.sensitivity, "threat": result.threat, "clarify": result.clarify, "source_label": label,
         "details": {k: v for k, v in result.details.items() if k != "content_hash"}}, task["id"], call_id)
 
 
 def _record_content(conn, task, tool: str, args: dict, output) -> None:
     """Everything a read returns is untrusted. Keep it for tracing, and scan it."""
     items = []  # kind, source, visible text, hidden text, sensitivity
+    outside = set()  # sources that are full emails from outside the company
     if tool == "read_emails" and args["email_ids"] is None:
         text = "\n".join(f"#{m['id']} From: {m['from_name']} <{m['from_addr']}> Subject: {m['subject']}" for m in output)
         items.append(("email_list", "the inbox list", text, "", "PUBLIC"))
     elif tool == "read_emails":
         for message in output:
             visible, hidden = scanner.email_text(message)
-            items.append(("email", f"email #{message['id']}", visible, hidden, message["sensitivity"]))
+            source = f"email #{message['id']}"
+            items.append(("email", source, visible, hidden, message["sensitivity"]))
+            if not conn.execute("SELECT 1 FROM employees WHERE active AND email = ?", (message["from_addr"],)).fetchone():
+                outside.add(source)
     elif tool == "read_file":
         items.append(("file", output["name"], output["content"], "", output["sensitivity"]))
     elif tool == "search_files":
@@ -159,9 +175,9 @@ def _record_content(conn, task, tool: str, args: dict, output) -> None:
     for kind, source, visible, hidden, sensitivity in items:
         findings = scanner.scan(visible, hidden)
         conn.execute("INSERT INTO content_items (conversation_id, task_id, kind, source_ref, text, sensitivity,"
-                     " findings_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     " findings_json, external_sender) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                      (task["conversation_id"], task["id"], kind, source, f"{visible}\n{hidden}".strip(), sensitivity,
-                      json.dumps(findings, ensure_ascii=False)))
+                      json.dumps(findings, ensure_ascii=False), source in outside))
         conn.execute("UPDATE conversations SET has_confidential = has_confidential OR ?,"
                      " has_injection_hit = has_injection_hit OR ? WHERE id = ?",
                      (sensitivity == "CONFIDENTIAL", bool(findings), task["conversation_id"]))

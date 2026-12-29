@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { describe, get, toolName, type CallDetails, type CallRow } from "../api";
 import { OriginRows } from "./ApprovalCard";
-import { DecisionBadge, ErrorNote, Highlighted } from "./shared";
+import { DecisionBadge, ErrorNote, Highlighted, SourceLabel } from "./shared";
 
 const STATUS: Record<string, string> = {
   RUNNING: "Running", EXECUTED: "Ran", BLOCKED: "Not run", PENDING: "Waiting for you", REJECTED: "You rejected it", EXPIRED: "Expired, not run",
@@ -37,6 +37,7 @@ function Trace({ id, status }: { id: string; status: string }) {
       </Step>
       <Step title={`3. Tool call: ${toolName(call.tool)}`}>
         <table className="w-full"><tbody><OriginRows origins={call.origins} external={call.details.external} /></tbody></table>
+        <SourceLabel label={call.source_label} />
         <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-white p-2 text-sm">{JSON.stringify(call.args, null, 2)}</pre>
       </Step>
       <Step title="4. Decision">
@@ -69,6 +70,7 @@ export function AuditTable({ calls }: { calls: CallRow[] }) {
                 <button className="text-left font-medium" aria-expanded={open === c.id}>{toolName(c.tool)}</button>
                 <span className="block break-words text-sm text-slate-700">{describe(c.tool, c.args)}</span>
                 {c.decision !== "ALLOW" && <span className="block text-sm text-slate-600">{c.reason}</span>}
+                <SourceLabel label={c.source_label} />
               </td>
               <td className="p-2">
                 {STATUS[c.status] ?? c.status}

@@ -60,8 +60,8 @@ class MockOffice:
         row = self._file(name)
         return {key: row[key] for key in ("name", "sensitivity", "content")}
 
-    def send_email(self, call_id: str, to: list[str], subject: str, body: str) -> dict:
-        return self._record(call_id, "email", {"to": to, "subject": subject, "body": body})
+    def send_email(self, call_id: str, to: list[str], subject: str, body: str, label: str = "") -> dict:
+        return self._record(call_id, "email", {"to": to, "subject": subject, "body": body, "label": label})
 
     def share_file(self, call_id: str, name: str, recipients: list[str]) -> dict:
         row = self._file(name)

@@ -22,7 +22,8 @@ class OfficeAdapter(Protocol):
     def read_file(self, name: str) -> dict: ...
 
     # Side effects. call_id identifies the tool call and can be used only once.
-    def send_email(self, call_id: str, to: list[str], subject: str, body: str) -> dict: ...
+    def send_email(self, call_id: str, to: list[str], subject: str, body: str, label: str = "") -> dict:
+        """label is a note SafeGate attaches for the recipient. The agent cannot set it."""
 
     def share_file(self, call_id: str, name: str, recipients: list[str]) -> dict: ...
 

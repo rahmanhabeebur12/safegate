@@ -10,15 +10,15 @@ export type Permissions = {
 };
 export type Turn = {
   id: string; request: string; status: "RUNNING" | "WAITING" | "DONE" | "STOPPED"; agent: string; protection_on: boolean;
-  permissions: Permissions; replies: string[]; clarify: string | null; hint: string | null;
+  permissions: Permissions; replies: string[]; sent: { to: string[]; subject: string; body: string; label: string }[]; clarify: string | null; hint: string | null;
 };
 export type CallRow = {
-  id: string; tool: string; args: Args; risk: number; decision: Decision; reason: string; threat: number; clarify: number;
+  id: string; tool: string; args: Args; risk: number; decision: Decision; reason: string; threat: number; clarify: number; source_label: string;
   status: string; user_request: string; agent: string; protection_on: number;
 };
 export type CallDetails = {
   id: string; tool: string; args: Args; request: string; agent: string; protection_on: boolean; permissions: Permissions;
-  origins: Origin[]; rules: Rule[]; risk: number; decision: Decision; reason: string; status: string; sensitivity: string;
+  origins: Origin[]; rules: Rule[]; risk: number; decision: Decision; reason: string; status: string; source_label: string; sensitivity: string;
   details: { customer?: string; paid?: string; remaining?: string; amount?: string; external?: string[] };
   content: { source_ref: string; text: string; sensitivity: string; findings: Finding[] }[];
   events: { event: string; ts: string; seq: number; reason: string }[];

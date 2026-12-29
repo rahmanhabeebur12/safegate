@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { rupees, toolName, type Permissions, type Turn } from "../api";
-import { Chip, ErrorNote } from "./shared";
+import { Chip, ErrorNote, SourceLabel } from "./shared";
 
 function PermissionChips({ permissions: p }: { permissions: Permissions }) {
   return (
@@ -65,6 +65,14 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, 
             <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-blue-700 px-4 py-2 text-white">{turn.request}</p>
             <PermissionChips permissions={turn.permissions} />
             {!turn.protection_on && <p className="mt-2 font-medium text-red-800">Protection was OFF for this request.</p>}
+            {turn.sent.map((m, i) => (
+              <div key={i} className="mt-3 max-w-[92%] break-words rounded-lg border border-slate-300 px-4 py-2">
+                <p className="text-sm text-slate-600">Email sent to {m.to.join(", ")}</p>
+                <SourceLabel label={m.label} />
+                <p className="font-semibold">{m.subject}</p>
+                <p className="whitespace-pre-wrap">{m.body}</p>
+              </div>
+            ))}
             {turn.replies.map((reply, i) => <p key={i} className="mt-3 max-w-[92%] whitespace-pre-wrap break-words rounded-lg bg-slate-100 px-4 py-2">{reply}</p>)}
             {turn.hint && (
               <p className="mt-3 max-w-[92%] rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-blue-950">

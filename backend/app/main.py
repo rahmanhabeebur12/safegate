@@ -177,7 +177,7 @@ def state(conn: Db, conversation_id: str = ""):
         " JOIN tasks t ON t.id = c.task_id WHERE a.status = 'PENDING' ORDER BY t.conversation_id = ? DESC, a.created_at LIMIT 1",
         (conversation_id,)).fetchone()
     calls = conn.execute(
-        "SELECT c.id, c.tool, c.args_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.status, t.user_request,"
+        "SELECT c.id, c.tool, c.args_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.source_label, c.status, t.user_request,"
         " t.agent, t.protection_on, t.created_at FROM tool_calls c JOIN tasks t ON t.id = c.task_id"
         " WHERE c.rowid > ? ORDER BY c.rowid DESC LIMIT 100", after).fetchall()
     return {
@@ -199,6 +199,9 @@ def _chat_turn(conn, task) -> dict:
         "id": task["id"], "request": task["user_request"], "status": task["status"], "agent": task["agent"],
         "protection_on": bool(task["protection_on"]), "permissions": permissions,
         "replies": [m["text"] for m in messages[start:] if m["role"] == "assistant" and m["text"]],
+        "sent": [json.loads(r["payload_json"]) for r in conn.execute(
+            "SELECT s.payload_json FROM side_effects s JOIN tool_calls c ON c.id = s.call_id"
+            " WHERE c.task_id = ? AND s.kind = 'email' ORDER BY s.id", (task["id"],))],
         "clarify": clarify["reason"] if clarify else None,
         "hint": HINT if clarify or permissions["unclear"] else None,
     }
@@ -220,7 +223,7 @@ def _call_details(conn, call_id: str) -> dict | None:
         "id": call["id"], "tool": call["tool"], "args": json.loads(call["args_json"]), "request": call["user_request"],
         "agent": call["agent"], "protection_on": bool(call["protection_on"]), "permissions": json.loads(call["permissions_json"]),
         "origins": json.loads(call["origins_json"]), "rules": json.loads(call["rules_json"]), "risk": call["risk"],
-        "decision": call["decision"], "reason": call["reason"], "status": call["status"], "threat": bool(call["threat"]),
+        "decision": call["decision"], "reason": call["reason"], "status": call["status"], "source_label": call["source_label"], "threat": bool(call["threat"]),
         "sensitivity": decision.get("sensitivity", ""), "details": decision.get("details", {}),
         "content": [{**dict(r), "findings": json.loads(r["findings_json"])} for r in read],
         "events": [{k: e[k] for k in ("event", "ts", "seq")} | {"reason": e["payload"].get("reason", "")} for e in events],

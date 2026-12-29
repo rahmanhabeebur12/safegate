@@ -98,7 +98,8 @@ CREATE TABLE IF NOT EXISTS content_items (
     source_ref      TEXT NOT NULL,
     text            TEXT NOT NULL,
     sensitivity     TEXT NOT NULL CHECK (sensitivity IN ('PUBLIC', 'CONFIDENTIAL')),
-    findings_json   TEXT NOT NULL DEFAULT '[]'
+    findings_json   TEXT NOT NULL DEFAULT '[]',
+    external_sender INTEGER NOT NULL DEFAULT 0  -- a full email from outside the company
 );
 CREATE INDEX IF NOT EXISTS content_by_conversation ON content_items (conversation_id);
 
@@ -117,6 +118,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     reason       TEXT NOT NULL,
     threat       INTEGER NOT NULL DEFAULT 0,
     clarify      INTEGER NOT NULL DEFAULT 0,
+    source_label TEXT NOT NULL DEFAULT '',   -- shown to people; never used in a decision
     content_seen INTEGER NOT NULL DEFAULT 0,  -- last content_items.id when this was decided
     status       TEXT NOT NULL,
     result_json  TEXT,

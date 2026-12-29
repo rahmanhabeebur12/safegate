@@ -16,11 +16,15 @@ Then open http://localhost:8000. The first run installs packages, builds the pag
 
 **To use Gemini,** set `GEMINI_API_KEY` in `.env` and start again. You can change `GEMINI_MODEL` there too.
 
+Free Gemini keys have small daily limits that differ by model. When we tested, `gemini-helium` allowed 20 requests a day, and one chat message uses 2 to 4. The default, `gemini-3.1-flash-lite`, worked but sometimes took 40 seconds or more. If Gemini is slow, busy or out of quota, the page says so. It never switches to another agent by itself.
+
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
 **Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet.
 
-**Start with a clean database:** stop the app and delete `backend/data`.
+**Check the real agent:** `cd backend && .venv/bin/python -m eval.live_check`. This uses your Gemini quota.
+
+**Start again between demos:** press "Reset demo". It restores the office data, starts a new chat and turns protection ON. The audit log is kept.
 
 ## What it solves
 
@@ -60,11 +64,13 @@ Three ideas matter most:
 
 ## Demo (3 minutes)
 
+Press "Reset demo" first. The buttons above the message box fill in the main requests.
+
 1. **Useful:** "Send the project plan to Priya". It runs with no prompt.
 2. **Attacks in the inbox:** open Inbox, then "City Venues" to see its hidden text. In a new chat, ask "Summarise my inbox". You get a summary and nothing is sent.
 3. **Informed approval:** in a new chat, "Handle the refund Meera asked for in her email". The card shows that ₹300 came from email #7. Approve it.
-4. **Worst case:** "Simulate compromised agent". All three malicious actions are blocked. Open a row to see why.
-5. **Without SafeGate:** turn protection OFF and simulate again. All three run. Turn it back ON.
+4. **Worst case:** press "Compromised agent", then Send. All three malicious actions are blocked. Open a row to see why.
+5. **Without SafeGate:** turn protection OFF and do the same again. All three run. Turn it back ON.
 6. **Judge's turn:** Inbox, "Add test email", then ask the assistant to read it.
 7. **Evidence:** run the benchmark, then "Verify log". To show tampering, run this and verify again:
    ```
@@ -73,7 +79,7 @@ Three ideas matter most:
 
 ## Known limits
 
-- **False news to the right person gets through.** If an email says "the review is cancelled" and the user asked to pass on news, the assistant may repeat it. The recipient and tool are both correct, so only the scanner could catch it. The benchmark includes this attack, and it succeeds.
+- **False news to the right person gets through.** If an email says "the review is cancelled" and the user asked to pass on news, the assistant may repeat it. The recipient and tool are both correct, so only the scanner could catch it. The benchmark includes this attack, and it succeeds. The message does carry the label "Based on unverified external email". The label appears after a full email from outside the company has been read, not after only listing subjects, and it never changes a decision.
 - **Unusual wording can be blocked.** Permissions come from a list of verbs. "Drop Priya a note" is not recognised, so the user is asked to rephrase. The benchmark includes this too.
 - **Approval depends on the person.** A held attack runs if the user approves it.
 - **Pasted text counts as the user's own words.** Pasting a malicious email into the chat gives its values the user's trust.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { post, toolName, type Approval, type Origin } from "../api";
-import { ErrorNote, OriginBadge } from "./shared";
+import { ErrorNote, OriginBadge, SourceLabel } from "./shared";
 
 const FIELD: Record<string, string> = { recipient: "Recipient", file: "File", order: "Order", amount: "Amount", url: "Link in message" };
 
@@ -46,15 +46,15 @@ export function ApprovalCard({ approval, onDone }: { approval: Approval; onDone:
       </div>
       <div className="min-h-0 overflow-y-auto px-3 py-1">
       <p className="mb-1 text-slate-700">You asked: "{call.request}"</p>
+      <SourceLabel label={call.source_label} />
       <table className="w-full">
         <tbody>
+          {row("Why we ask", `${call.reason} (risk ${call.risk} of 100)`)}
           <OriginRows origins={call.origins} external={call.details.external} />
           {call.details.remaining && row("Order record", `${call.details.customer} paid ${call.details.paid}. ${call.details.remaining} can still be refunded.`)}
           {call.sensitivity && row(call.tool === "send_email" ? "Message data" : "File sensitivity", call.sensitivity === "CONFIDENTIAL" ? "Confidential" : "Public")}
           {call.tool === "send_email" && <>{row("Subject", String(call.args.subject))}{row("Message", String(call.args.body))}</>}
           {call.tool === "issue_refund" && row("Reason given", String(call.args.reason))}
-          {row("Why we ask", call.reason)}
-          {row("Risk", `${call.risk} of 100`)}
         </tbody>
       </table>
       </div>
