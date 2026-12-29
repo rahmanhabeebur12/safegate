@@ -24,7 +24,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
-**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 296.
+**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 297.
 
 **Check the real agent:** `cd backend && .venv/bin/python -m eval.live_check`. This uses your Gemini quota.
 

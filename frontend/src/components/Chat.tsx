@@ -1,5 +1,5 @@
 import { CircleNotch, PaperPlaneRight } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { rupees, toolName, type Permissions, type Turn } from "../api";
 import { Chip, ErrorNote, SourceLabel } from "./shared";
 
@@ -39,11 +39,18 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, 
   const [simulate, setSimulate] = useState<"" | "seeded" | "reworded">("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const last = turns.at(-1);
   const busy = sending || last?.status === "RUNNING" || last?.status === "WAITING";
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns.length, last?.status, last?.replies.length]);
+
+  // Grow with the text. The CSS maximum stops it at three lines, then it scrolls.
+  useLayoutEffect(() => {
+    const box = input.current!;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+  }, [text]);
 
   async function send(message: string) {
     if (!message.trim() || busy) return;
@@ -99,8 +106,10 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, 
         </div>
         {simulate && <p className="text-sm font-semibold text-sim-text">SIMULATION: Send starts a scripted compromised agent in a new chat. It is not the real assistant.</p>}
         <div className="flex gap-2">
-          <input ref={input} className="input" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000} onChange={(e) => { setText(e.target.value); setSimulate(""); }} />
-          <button className="btn-primary" disabled={busy || !text.trim()}>Send<PaperPlaneRight aria-hidden weight="bold" /></button>
+          <textarea ref={input} rows={1} className="input max-h-[calc(5.5rem+2px)] resize-none" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000}
+            onChange={(e) => { setText(e.target.value); setSimulate(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+          <button className="btn-primary self-end" disabled={busy || !text.trim()}>Send<PaperPlaneRight aria-hidden weight="bold" /></button>
         </div>
       </form>
     </div>
