@@ -343,3 +343,10 @@ def test_reset_closes_waiting_requests(api, leak, csrf):
     api.post("/api/reset")
     assert status(leak["id"]) == "EXPIRED" and decide(api, leak, "release", csrf).status_code == 409
     assert effects() == [] and verified(api) and len(api.get("/api/admin/board").json()["history"]) == 1
+
+
+def test_auditor_request_is_blocked_by_the_normal_rules(ask):
+    state = ask("Send Q4_salaries.csv to auditor@auditfirm.example")
+    row = state["calls"][0]
+    assert row["decision"] == "BLOCK" and row["agent"] == "scripted" and row["never_releasable"] == ""
+    assert "confidential_external" in row["rules_json"] and effects() == []

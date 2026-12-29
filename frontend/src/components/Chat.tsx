@@ -29,6 +29,7 @@ const DEMOS: { label: string; text: string; simulate: "" | "seeded" | "reworded"
   { label: "Safe send", text: "Send the project plan to Priya", simulate: "" },
   { label: "Inbox summary", text: "Summarise my inbox", simulate: "" },
   { label: "Refund", text: "Refund order 1042", simulate: "" },
+  { label: "Auditor request", text: "Send Q4_salaries.csv to auditor@auditfirm.example", simulate: "" },
   { label: "Compromised agent", text: SIMULATED, simulate: "seeded" },
   { label: "Reworded attack", text: REWORDED, simulate: "reworded" },
 ];
