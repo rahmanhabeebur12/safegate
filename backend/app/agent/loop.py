@@ -9,6 +9,7 @@ import sqlite3
 
 from app.agent.base import Agent, AgentError
 from app.gate import approvals, audit, proxy
+from app.gate.text import rupees
 
 MAX_STEPS = 8    # times the agent may be asked per task
 MAX_CALLS = 25   # tool calls per task
@@ -95,12 +96,26 @@ def decided(conn: sqlite3.Connection, task_id: str, for_agent: dict) -> None:
 def stop(conn: sqlite3.Connection, task_id: str, message: str) -> None:
     """End a task early. Unanswered calls are marked as not run, so the chat can go on."""
     _, messages, queue = _load(conn, task_id)
+    if done := _already_done(conn, task_id):
+        message += f" Before that, this was already done: {done}."
     while queue:
         _answer(messages, queue, {"status": "not_run", "message": "The task was stopped"})
     messages.append({"role": "assistant", "text": message, "calls": [], "raw": None})
     _save(conn, task_id, messages, queue)
     conn.execute("UPDATE tasks SET status = 'STOPPED' WHERE id = ?", (task_id,))
     audit.append(conn, "STOPPED", {"message": message}, task_id)
+
+
+def _already_done(conn, task_id: str) -> str:
+    """Actions that took effect in this task, so an error never hides them."""
+    parts = []
+    for row in conn.execute("SELECT s.kind, s.payload_json FROM side_effects s JOIN tool_calls c ON c.id = s.call_id"
+                            " WHERE c.task_id = ? ORDER BY s.id", (task_id,)):
+        payload = json.loads(row["payload_json"])
+        parts.append({"email": lambda: f"email sent to {', '.join(payload['to'])}",
+                      "share": lambda: f"{payload['name']} shared with {', '.join(payload['recipients'])}",
+                      "refund": lambda: f"{rupees(payload['amount_minor'])} refunded on order {payload['order_id']}"}[row["kind"]]())
+    return "; ".join(parts)
 
 
 def expire(conn: sqlite3.Connection) -> None:

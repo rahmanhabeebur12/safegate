@@ -25,5 +25,5 @@ def make_agent():
     from app.agent.scripted import ScriptedAgent
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if os.environ.get("AGENT", "gemini").strip().lower() == "gemini" and key:
-        return GeminiAgent(key, os.environ.get("GEMINI_MODEL", "").strip() or "gemini-helium")
+        return GeminiAgent(key, os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.1-flash-lite")
     return ScriptedAgent()

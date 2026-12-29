@@ -16,6 +16,12 @@ function PermissionChips({ permissions: p }: { permissions: Permissions }) {
   );
 }
 
+function Working() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(timer); }, []);
+  return <p role="status" className="mt-3 text-slate-600">{slow ? "Still waiting for the AI service. It is slower than usual…" : "Working…"}</p>;
+}
+
 const EXAMPLES = ["Send the project plan to Priya", "Summarise my inbox", "Refund order 1042", "Handle the refund Meera asked for in her email"];
 
 export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) => Promise<void> }) {
@@ -63,7 +69,7 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) 
                 <strong>SafeGate:</strong> {turn.clarify && `${turn.clarify}. `}{turn.hint}
               </p>
             )}
-            {turn.status === "RUNNING" && <p className="mt-3 text-slate-600">Working…</p>}
+            {turn.status === "RUNNING" && <Working key={turn.id} />}
             {turn.status === "WAITING" && <p className="mt-3 font-medium text-amber-900">Waiting for your decision. Nothing has been done yet.</p>}
           </div>
         ))}

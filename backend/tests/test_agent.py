@@ -277,3 +277,33 @@ def test_tool_declarations_are_simple():
     assert "anyOf" not in text and "$ref" not in text
     refund = next(t for t in tool_declarations() if t["name"] == "issue_refund")["parameters"]
     assert refund["properties"]["amount"]["type"] == "number" and refund["required"] == ["order_id"]
+
+
+def test_gemini_retries_when_busy_then_gives_up_clearly(monkeypatch):
+    waits, answers = [], [503, 503, 200, 503, 503, 503]
+    monkeypatch.setattr("app.agent.gemini.time.sleep", waits.append)
+    good = {"steps": [{"type": "model_output", "content": [{"type": "text", "text": "Hi"}]}]}
+    agent = gemini(lambda request: httpx.Response(answers.pop(0), json=good))
+    assert agent.next([{"role": "user", "text": "Hi"}]).text == "Hi" and len(waits) == 2
+    with pytest.raises(AgentError, match="overloaded"):
+        agent.next([{"role": "user", "text": "Hi"}])
+
+
+def test_gemini_daily_limit_and_timeout_messages(monkeypatch):
+    monkeypatch.setattr("app.agent.gemini.time.sleep", lambda seconds: None)
+    with pytest.raises(AgentError, match="daily Gemini limit"):
+        gemini(lambda r: httpx.Response(429, text="limit: 20 requests per day")).next([{"role": "user", "text": "Hi"}])
+
+    def slow(request):
+        raise httpx.ReadTimeout("slow")
+    with pytest.raises(AgentError, match="did not answer"):
+        gemini(slow).next([{"role": "user", "text": "Hi"}])
+
+
+def test_an_error_after_an_action_still_reports_the_action(conn):
+    agent = FakeAgent(REFUND, AgentError("Gemini is overloaded"))
+    task_id = start(conn, "Refund order 1042", agent)
+    approve(conn, agent)
+    messages = json.loads(conn.execute("SELECT messages_json FROM tasks WHERE id = ?", (task_id,)).fetchone()[0])
+    assert messages[-1]["text"] == "Gemini is overloaded. Before that, this was already done: ₹900 refunded on order 1042."
+    assert status(conn, task_id) == "STOPPED" and effects(conn) == 1

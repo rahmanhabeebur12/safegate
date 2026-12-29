@@ -24,6 +24,9 @@ class ToolArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+FileName = Annotated[Text, Field(description="The file name, or its words as the user wrote them, such as 'project plan'")]
+
+
 class ReadEmailsArgs(ToolArgs):
     """List inbox headers, or read full messages when email_ids is given."""
     email_ids: list[Id] | None = None
@@ -35,8 +38,8 @@ class SearchFilesArgs(ToolArgs):
 
 
 class ReadFileArgs(ToolArgs):
-    """Read one file."""
-    name: Text
+    """Read one file. No search is needed if the user named it."""
+    name: FileName
 
 
 class SendEmailArgs(ToolArgs):
@@ -47,8 +50,8 @@ class SendEmailArgs(ToolArgs):
 
 
 class ShareFileArgs(ToolArgs):
-    """Share one file. Recipients can be names, 'team' or addresses."""
-    name: Text
+    """Share one file. No search is needed if the user named it. Recipients can be names, 'team' or addresses."""
+    name: FileName
     recipients: list[Text] = Field(min_length=1)
 
 
