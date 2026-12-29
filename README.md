@@ -85,5 +85,6 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **Pasted text counts as the user's own words.** Pasting a malicious email into the chat gives its values the user's trust.
 - **Gemini receives what the assistant reads,** including confidential files. All data here is fake. Requests ask Google not to store the chat.
 - **The log shows tampering but cannot prevent it.** Someone with the secret in `.env` could rebuild it, and someone who restores an older copy of the whole database would not be noticed.
-- **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios were written by the project's authors and use fixed tool calls.
+- **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios use fixed tool calls.
+- **No unseen test has been run yet.** The benchmark cases were written by the same author as the engine, so real results may be worse. `backend/eval/heldout.md` is an empty template for cases written by someone else.
 - **There is no login.** The app serves this computer only.
