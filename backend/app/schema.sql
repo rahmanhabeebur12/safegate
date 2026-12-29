@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     created_at        TEXT NOT NULL
 );
 
+-- Tasks for an outside agent (MCP). Only a hash of the token is stored.
+CREATE TABLE IF NOT EXISTS external_tasks (
+    task_id    TEXT PRIMARY KEY REFERENCES tasks (id),
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS content_items (
     id              INTEGER PRIMARY KEY,
     conversation_id TEXT NOT NULL REFERENCES conversations (id),

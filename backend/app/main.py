@@ -8,13 +8,13 @@ import sqlite3
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import config
+from app import config, external
 from app.agent import loop, modes
 from app.agent.scripted import CompromisedAgent
 from app.db import connect, create_schema, transaction
@@ -46,7 +46,9 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    if request.method != "GET" and request.headers.get("x-safegate") != "ui":
+    # The MCP server's own header value is accepted for its one route and no other.
+    expected = "mcp" if request.url.path == "/api/mcp/call" else "ui"
+    if request.method != "GET" and request.headers.get("x-safegate") != expected:
         return JSONResponse({"detail": "Requests must come from the SafeGate page"}, 403)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
@@ -150,6 +152,33 @@ def reset_demo(conn: Db):
     return {"conversation_id": proxy.new_conversation(conn)}
 
 
+# Outside agents (MCP) -----------------------------------------------------------
+
+class ExternalTaskBody(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/external-tasks")
+def start_external_task(body: ExternalTaskBody, conn: Db):
+    """For the page only. The token is in this one answer and is never shown again."""
+    if not body.text.strip():
+        raise HTTPException(422, "Write what the agent may do first")
+    return JSONResponse(external.start(conn, body.text.strip()), headers={"Cache-Control": "no-store"})
+
+
+class McpCallBody(BaseModel):
+    tool: str = Field(max_length=100)
+    args: dict
+
+
+@app.post("/api/mcp/call")
+def mcp_call(body: McpCallBody, conn: Db, authorization: Annotated[str, Header()] = ""):
+    try:
+        return external.call(conn, authorization.removeprefix("Bearer ").strip(), body.tool, body.args)
+    except external.Refused as error:
+        raise HTTPException(401, str(error)) from None
+
+
 # Approvals --------------------------------------------------------------------
 
 class ApproveBody(BaseModel):
@@ -172,6 +201,8 @@ def _decide(conn, background, action):
         outcome = action()
     except approvals.ApprovalError as error:
         raise HTTPException(409, str(error)) from None
+    if external.is_external(conn, outcome["task_id"]):  # the outside agent asks for the result itself
+        return outcome["for_agent"]
     loop.decided(conn, outcome["task_id"], outcome["for_agent"])
     background.add_task(run_in_background, outcome["task_id"], agent_for(conn, outcome["task_id"]))
     return outcome["for_agent"]

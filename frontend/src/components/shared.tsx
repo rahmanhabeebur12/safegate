@@ -1,6 +1,6 @@
 import { CheckCircle, Question, XCircle } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import type { Decision, Finding } from "../api";
+import { MCP_AGENT, type Decision, type Finding } from "../api";
 
 const DECISION_STYLE: Record<Decision, string> = {
   ALLOW: "bg-ok text-ink", ASK: "bg-warn text-ink", BLOCK: "bg-danger text-ink",
@@ -32,6 +32,13 @@ export function Highlighted({ text, findings }: { text: string; findings: Findin
   if (!matches.length) return <>{text}</>;
   const pattern = new RegExp(`(${matches.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
   return <>{text.split(pattern).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-danger/25 px-0.5 text-danger-text">{part}</mark> : part))}</>;
+}
+
+/** Who made the call, when it was not the assistant in the chat. */
+export function AgentTag({ agent, block }: { agent: string; block?: boolean }) {
+  const shape = block ? "block text-sm" : "text-sm";
+  if (agent === MCP_AGENT) return <span className={`${shape} font-semibold text-ext-text`}>{MCP_AGENT}</span>;
+  return agent === "compromised" ? <span className={`${shape} font-semibold text-sim-text`}>Simulation</span> : null;
 }
 
 export function SourceLabel({ label }: { label: string }) {

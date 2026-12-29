@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { get, toolName, type CallDetails, type CallRow } from "../api";
-import { DecisionBadge } from "./shared";
+import { AgentTag, DecisionBadge } from "./shared";
 
 /** The latest call: what the scanner found in everything read before it, and which rules decided. All from the log. */
 export function Verdict({ call }: { call: CallRow }) {
@@ -21,7 +21,7 @@ export function Verdict({ call }: { call: CallRow }) {
       <span className="flex items-center gap-1">Verdict: <DecisionBadge decision={call.decision} /></span>
       <code className="break-words font-mono text-xs">{rules.join(", ")}</code>
       {!call.protection_on && call.decision !== "ALLOW" && <span className="font-semibold text-danger-text">Not enforced: protection was OFF</span>}
-      {call.agent === "compromised" && <span className="font-semibold text-sim-text">Simulation</span>}
+      <AgentTag agent={call.agent} />
     </p>
   );
 }

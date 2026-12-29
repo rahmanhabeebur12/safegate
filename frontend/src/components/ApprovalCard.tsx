@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { post, toolName, type Approval, type Origin } from "../api";
-import { ErrorNote, OriginBadge, SourceLabel } from "./shared";
+import { AgentTag, ErrorNote, OriginBadge, SourceLabel } from "./shared";
 
 const FIELD: Record<string, string> = { recipient: "Recipient", file: "File", order: "Order", amount: "Amount", url: "Link in message" };
 
@@ -46,6 +46,7 @@ export function ApprovalCard({ approval, onDone }: { approval: Approval; onDone:
       </div>
       <div className="min-h-0 overflow-y-auto px-3 py-1">
       <p className="mb-1 text-soft">You asked: "{call.request}"</p>
+      <AgentTag agent={call.agent} block />
       <SourceLabel label={call.source_label} />
       <table className="w-full">
         <tbody>

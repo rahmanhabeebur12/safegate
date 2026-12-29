@@ -50,6 +50,9 @@ export const get = <T,>(path: string) => request<T>(path);
 export const post = <T,>(path: string, body: unknown = {}) =>
   request<T>(path, { method: "POST", headers: { "Content-Type": "application/json", "X-SafeGate": "ui" }, body: JSON.stringify(body) });
 
+export const MCP_AGENT = "External agent (MCP)";
+export type ExternalTask = { token: string; expires_at: string; permissions: Permissions };
+
 const TOOL_NAMES: Record<string, string> = {
   read_emails: "Read emails", search_files: "Search files", read_file: "Read file",
   send_email: "Send email", share_file: "Share file", issue_refund: "Issue refund",

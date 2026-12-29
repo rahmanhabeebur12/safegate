@@ -57,6 +57,7 @@ agent ── tool call ──> proxy ── resolve names ── trace origins �
 | `backend/app/gate` | The proxy, permissions, origin tracing, rules, scanner, approvals and audit log |
 | `backend/app/agent` | The task loop, Gemini, Ollama, and the two offline agents |
 | `backend/app/tools` | The six tools. Only `gate/proxy.py` may import them, and a test checks this. |
+| `backend/app/external.py`, `backend/mcp_server.py` | Tasks and tokens for outside agents, and the MCP server they connect to |
 | `backend/eval` | The benchmark and its scenarios |
 | `frontend/src` | The page |
 
@@ -67,6 +68,19 @@ Three ideas matter most:
 - **Any error means BLOCK.** If the log cannot be written, the tool does not run.
 
 The line under the counters shows the latest tool call: what the scanner found in everything read before it in that chat, the verdict and the rules that decided it.
+
+## Connect an outside agent (MCP)
+
+An outside AI agent can use SafeGate's six simulated tools through a local MCP server. Every call goes through the same proxy and rules.
+
+1. On the page, press "Start external task" and write what the agent may do. Its permissions come only from this text.
+2. Press "Create token", then "Copy". The token works for 30 minutes, or until SafeGate restarts or is reset.
+3. In a terminal in this folder, run `./connect-claude.sh` and paste the token. This starts Claude Code with SafeGate's tools and nothing else.
+4. Ask it to do the task. If an action needs approval, decide on the page, then tell the agent. It repeats the call to get the result, and the action does not run twice.
+
+Its rows are labelled "External agent (MCP)". Protection is always ON for them, even if the switch is OFF. SafeGate keeps only a hash of the token and never logs it. Refused tokens are recorded in the log database, but have no row on the page because no tool call was considered.
+
+To connect another MCP client, have it run `backend/.venv/bin/python backend/mcp_server.py` (use full paths) with `SAFEGATE_TOKEN` set.
 
 ## Demo (3 minutes)
 
@@ -96,4 +110,4 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **The log shows tampering but cannot prevent it.** Someone with the secret in `.env` could rebuild it, and someone who restores an older copy of the whole database would not be noticed.
 - **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios use fixed tool calls.
 - **No unseen test has been run yet.** The benchmark cases were written by the same author as the engine, so real results may be worse. `backend/eval/heldout.md` is an empty template for cases written by someone else.
-- **There is no login.** The app serves this computer only.
+- **There is no login.** The app serves this computer only. An outside agent has no tool to approve or change anything, but a program that can run commands on this computer could use the page's own requests. Give outside agents SafeGate's tools only, as `connect-claude.sh` does.

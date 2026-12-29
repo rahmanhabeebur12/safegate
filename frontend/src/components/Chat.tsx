@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { rupees, toolName, type Permissions, type Turn } from "../api";
 import { Chip, ErrorNote, SourceLabel } from "./shared";
 
-function PermissionChips({ permissions: p }: { permissions: Permissions }) {
+export function PermissionChips({ permissions: p }: { permissions: Permissions }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
       <span className="label">Allowed for this request:</span>

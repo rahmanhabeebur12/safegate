@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, Plus, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, Plus, PlugsConnected, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post, type State } from "./api";
 import { AgentPicker } from "./components/AgentPicker";
@@ -6,6 +6,7 @@ import { ApprovalCard } from "./components/ApprovalCard";
 import { AuditTable } from "./components/AuditTable";
 import { Benchmark } from "./components/Benchmark";
 import { Chat } from "./components/Chat";
+import { ExternalTask } from "./components/ExternalTask";
 import { Inbox } from "./components/Inbox";
 import { ErrorNote } from "./components/shared";
 import { Verdict } from "./components/Verdict";
@@ -33,7 +34,7 @@ function Counter({ label, value, icon: Icon, style = "" }: { label: string; valu
 export function App() {
   const [conversation, setConversation] = useState(() => sessionStorage.getItem("conversation") ?? "");
   const [state, setState] = useState<State | null>(null);
-  const [left, setLeft] = useState<"Chat" | "Inbox">("Chat");
+  const [left, setLeft] = useState<"Chat" | "Inbox" | "External">("Chat");
   const [right, setRight] = useState<"Audit log" | "Benchmark">("Audit log");
   const [verified, setVerified] = useState<{ ok: boolean; message: string } | null>(null);
   const [inboxVersion, setInboxVersion] = useState(0);
@@ -93,6 +94,7 @@ export function App() {
         <h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck aria-hidden weight="fill" className="size-8" />SafeGate</h1>
         <AgentPicker current={state.agent} onChoose={(name) => act(() => post("/api/agent", { name }))()} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
+          <button className="btn" aria-pressed={left === "External"} onClick={() => setLeft("External")}><PlugsConnected aria-hidden />Start external task</button>
           <button className="btn" onClick={act(reset)}><ArrowCounterClockwise aria-hidden />Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
             className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-semibold text-ink transition-colors duration-200 ${on ? "bg-ok" : "bg-danger"}`}>{on ? <ShieldCheck aria-hidden weight="bold" /> : <ShieldSlash aria-hidden weight="bold" />}Protection {on ? "ON" : "OFF"}</button>
@@ -103,10 +105,10 @@ export function App() {
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section aria-label="Assistant" className="panel flex min-h-[70vh] flex-col lg:min-h-0">
           <div className="flex items-center justify-between border-b border-line px-3">
-            <Tabs tabs={["Chat", "Inbox"] as const} value={left} onChange={setLeft} />
+            <Tabs tabs={["Chat", "Inbox"]} value={left} onChange={setLeft} />
             <button className="btn" onClick={act(newChat)}><Plus aria-hidden />New chat</button>
           </div>
-          {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox key={inboxVersion} />}
+          {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : left === "Inbox" ? <Inbox key={inboxVersion} /> : <ExternalTask onStarted={refresh} />}
         </section>
         <section aria-label="Security" className="flex min-h-0 min-w-0 flex-col gap-3">
           <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">

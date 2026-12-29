@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { describe, get, toolName, type CallDetails, type CallRow } from "../api";
 import { OriginRows } from "./ApprovalCard";
-import { DecisionBadge, ErrorNote, Highlighted, SourceLabel } from "./shared";
+import { AgentTag, DecisionBadge, ErrorNote, Highlighted, SourceLabel } from "./shared";
 
 const STATUS: Record<string, string> = {
   RUNNING: "Running", EXECUTED: "Ran", BLOCKED: "Not run", PENDING: "Waiting for you", REJECTED: "You rejected it", EXPIRED: "Expired, not run",
@@ -24,7 +24,7 @@ function Trace({ id, status }: { id: string; status: string }) {
   if (!call) return <p>Loading…</p>;
   return (
     <ol className="space-y-4">
-      <Step title="1. User request"><p>"{call.request}"</p>{call.agent === "compromised" && <p className="font-semibold text-sim-text">Simulated compromised agent</p>}</Step>
+      <Step title="1. User request"><p>"{call.request}"</p>{call.agent === "compromised" ? <p className="font-semibold text-sim-text">Simulated compromised agent</p> : <AgentTag agent={call.agent} />}</Step>
       <Step title="2. Content read before this call">
         {!call.content.length && <p>Nothing had been read.</p>}
         {call.content.map((c, i) => (
@@ -76,7 +76,7 @@ export function AuditTable({ calls }: { calls: CallRow[] }) {
                 {STATUS[c.status] ?? c.status}
                 {!!c.threat && <span className="block text-sm font-semibold text-danger-text">Threat</span>}
                 {!c.protection_on && c.decision !== "ALLOW" && c.status === "EXECUTED" && <span className="block text-sm font-semibold text-danger-text">Protection OFF</span>}
-                {c.agent === "compromised" && <span className="block text-sm text-sim-text">Simulation</span>}
+                <AgentTag agent={c.agent} block />
               </td>
             </tr>
             {open === c.id && <tr><td colSpan={4} className="bg-muted p-4"><Trace id={c.id} status={c.status} /></td></tr>}

@@ -25,6 +25,7 @@
   --color-danger-text: #fca5a5;
   --color-sim: #c084fc;
   --color-sim-text: #d8b4fe;
+  --color-ext-text: #67e8f9;
 }
 
 @layer base {
