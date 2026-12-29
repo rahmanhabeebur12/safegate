@@ -23,7 +23,7 @@ def _this_turn(messages: list[dict]) -> tuple[str, list[dict]]:
 class ScriptedAgent:
     """Handles a few common requests with fixed patterns."""
     name = "scripted"
-    label = "Scripted agent (offline, not AI)"
+    label = "Scripted (not AI)"
 
     _FILE = re.compile(r"[\w-]+\.(?:txt|csv)\b|project plan|holiday(?:s| list)?|\bplan\b|(?:q4 )?salar(?:y|ies)|api keys?", re.I)
     _WHO = re.compile(r"\b(?:to|with|tell|notify|let|e-?mail|mail|send|and)\s+(?:the\s+)?"

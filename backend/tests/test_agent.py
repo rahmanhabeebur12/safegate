@@ -307,3 +307,13 @@ def test_an_error_after_an_action_still_reports_the_action(conn):
     messages = json.loads(conn.execute("SELECT messages_json FROM tasks WHERE id = ?", (task_id,)).fetchone()[0])
     assert messages[-1]["text"] == "Gemini is overloaded. Before that, this was already done: ₹900 refunded on order 1042."
     assert status(conn, task_id) == "STOPPED" and effects(conn) == 1
+
+
+def test_a_reset_while_the_agent_is_thinking_stops_its_calls(conn):
+    class SlowAgent(FakeAgent):
+        def next(self, messages):
+            loop.stop_all(conn, "Reset.")
+            return super().next(messages)
+    task_id = start(conn, "Send the project plan to Priya",
+                    SlowAgent(Reply(calls=[call("share_file", name="project_plan.txt", recipients=["Priya"])])))
+    assert status(conn, task_id) == "STOPPED" and effects(conn) == 0

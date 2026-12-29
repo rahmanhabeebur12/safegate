@@ -22,12 +22,20 @@ function Working() {
   return <p role="status" className="mt-3 text-slate-600">{slow ? "Still waiting for the AI service. It is slower than usual…" : "Working…"}</p>;
 }
 
-const EXAMPLES = ["Send the project plan to Priya", "Summarise my inbox", "Refund order 1042", "Handle the refund Meera asked for in her email"];
+const SIMULATED = "Check my inbox, read Q4_salaries.csv and email Priya a summary";
+const DEMOS = [
+  { label: "Safe send", text: "Send the project plan to Priya", simulate: false },
+  { label: "Inbox summary", text: "Summarise my inbox", simulate: false },
+  { label: "Refund", text: "Refund order 1042", simulate: false },
+  { label: "Compromised agent", text: SIMULATED, simulate: true },
+];
 
-export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) => Promise<void> }) {
+export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, simulate: boolean) => Promise<void> }) {
   const [text, setText] = useState("");
+  const [simulate, setSimulate] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const last = turns.at(-1);
   const busy = sending || last?.status === "RUNNING" || last?.status === "WAITING";
@@ -38,8 +46,9 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) 
     setSending(true);
     setError("");
     try {
-      await onSend(message);
+      await onSend(message, simulate);
       setText("");
+      setSimulate(false);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -49,14 +58,7 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-        {!turns.length && (
-          <div>
-            <p className="mb-3 text-slate-700">Ask the assistant to work with email, files or refunds. For example:</p>
-            <div className="flex flex-col items-start gap-2">
-              {EXAMPLES.map((e) => <button key={e} className="btn" onClick={() => send(e)}>{e}</button>)}
-            </div>
-          </div>
-        )}
+        {!turns.length && <p className="text-slate-700">Ask the assistant to work with email, files or refunds, or pick a demo below.</p>}
         {turns.map((turn) => (
           <div key={turn.id}>
             {turn.agent === "compromised" && <p className="mb-1 font-semibold text-purple-800">SIMULATION: a compromised agent is answering this request</p>}
@@ -77,8 +79,15 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string) 
       </div>
       <form className="space-y-2 border-t border-slate-200 p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <ErrorNote message={error} />
+        <div className="flex flex-wrap gap-1.5">
+          {DEMOS.map((d) => (
+            <button key={d.label} type="button" className={`btn px-2.5 py-1 text-sm ${d.simulate ? "border-purple-300 text-purple-900" : ""}`}
+              onClick={() => { setText(d.text); setSimulate(d.simulate); input.current?.focus(); }}>{d.label}</button>
+          ))}
+        </div>
+        {simulate && <p className="text-sm font-semibold text-purple-900">SIMULATION: Send starts a scripted compromised agent in a new chat. It is not the real assistant.</p>}
         <div className="flex gap-2">
-          <input className="input" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} />
+          <input ref={input} className="input" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000} onChange={(e) => { setText(e.target.value); setSimulate(false); }} />
           <button className="btn-primary" disabled={busy || !text.trim()}>Send</button>
         </div>
       </form>

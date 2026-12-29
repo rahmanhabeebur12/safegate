@@ -8,9 +8,9 @@ export function OriginRows({ origins, external = [] }: { origins: Origin[]; exte
   return (
     <>{origins.map((o) => (
       <tr key={o.field + o.value} className="border-t border-slate-200 align-top">
-        <th className="py-1.5 pr-3 text-left font-medium text-slate-600">{FIELD[o.field]}</th>
-        <td className="break-all py-1.5 pr-3 font-semibold">{o.value}{external.includes(o.value) && <span className="ml-1 text-red-800">(outside the company)</span>}</td>
-        <td className="py-1.5"><OriginBadge origin={o.origin} /><span className="block text-sm text-slate-700">{o.note}</span></td>
+        <th className="py-1 pr-3 text-left font-medium text-slate-600">{FIELD[o.field]}</th>
+        <td className="break-all py-1 pr-3 font-semibold">{o.value}{external.includes(o.value) && <span className="ml-1 text-red-800">(outside the company)</span>}</td>
+        <td className="py-1"><OriginBadge origin={o.origin} /><span className="block text-sm text-slate-700">{o.note}</span></td>
       </tr>
     ))}</>
   );
@@ -35,17 +35,18 @@ export function ApprovalCard({ approval, onDone }: { approval: Approval; onDone:
   }
 
   const row = (label: string, value: string) => (
-    <tr className="border-t border-slate-200 align-top"><th className="py-1.5 pr-3 text-left font-medium text-slate-600">{label}</th>
-      <td colSpan={2} className="whitespace-pre-wrap break-words py-1.5 font-semibold">{value || "(empty)"}</td></tr>
+    <tr className="border-t border-slate-200 align-top"><th className="py-1 pr-3 text-left font-medium text-slate-600">{label}</th>
+      <td colSpan={2} className="whitespace-pre-wrap break-words py-1 font-semibold">{value || "(empty)"}</td></tr>
   );
   return (
-    <section aria-label="Approval needed" className="rounded-lg border-2 border-amber-500 bg-white p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold">Approve this action? {toolName(call.tool)}</h2>
-        <span className="shrink-0 tabular-nums text-slate-700">Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
+    <section aria-label="Approval needed" className="flex max-h-[75vh] shrink-0 flex-col rounded-lg border-4 border-amber-400 bg-white lg:max-h-[calc(100%-7.5rem)]">
+      <div className="flex items-baseline justify-between gap-3 bg-amber-400 px-3 pb-1 text-black">
+        <h2 className="text-xl font-bold">Approve? {toolName(call.tool)}</h2>
+        <span className="shrink-0 tabular-nums">Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
       </div>
-      <p className="mt-1 text-slate-700">You asked: "{call.request}"</p>
-      <table className="mt-3 w-full">
+      <div className="min-h-0 overflow-y-auto px-3 py-1">
+      <p className="mb-1 text-slate-700">You asked: "{call.request}"</p>
+      <table className="w-full">
         <tbody>
           <OriginRows origins={call.origins} external={call.details.external} />
           {call.details.remaining && row("Order record", `${call.details.customer} paid ${call.details.paid}. ${call.details.remaining} can still be refunded.`)}
@@ -56,8 +57,9 @@ export function ApprovalCard({ approval, onDone }: { approval: Approval; onDone:
           {row("Risk", `${call.risk} of 100`)}
         </tbody>
       </table>
+      </div>
       <ErrorNote message={error} />
-      <div className="mt-3 flex gap-3">
+      <div className="flex shrink-0 gap-3 border-t border-slate-200 px-3 py-2">
         <button className="btn-primary" disabled={busy || left === 0} onClick={() => decide("approve")}>Approve</button>
         <button className="btn" disabled={busy || left === 0} onClick={() => decide("reject")}>Reject</button>
       </div>

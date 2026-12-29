@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @layer base {
+  html { font-size: 112.5%; } /* 18px, for a projector */
   html, body, #root { height: 100%; }
   body { @apply bg-slate-100 text-slate-900 antialiased; }
   button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50; }

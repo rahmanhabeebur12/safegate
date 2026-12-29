@@ -20,7 +20,7 @@ from app.agent.scripted import CompromisedAgent
 from app.db import connect, create_schema, transaction
 from app.gate import approvals, audit, proxy, scanner
 from app.gate.permissions import HINT
-from app.seed import seed
+from app.seed import reset_office, seed
 from eval import runner
 
 UI_DIR = config.BACKEND_DIR.parent / "frontend" / "dist"
@@ -115,6 +115,18 @@ def simulate(conn: Db, background: BackgroundTasks):
     return {"conversation_id": conversation_id}
 
 
+@app.post("/api/reset")
+def reset_demo(conn: Db):
+    """Original office data, a new chat and protection ON. The audit log only grows."""
+    loop.stop_all(conn, "The demo was reset, so this task was stopped.")
+    proxy.set_protection(conn, True)
+    reset_office(conn)
+    with transaction(conn):
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) SELECT 'reset_after', COALESCE(MAX(rowid), 0) FROM tool_calls")
+        audit.append(conn, "RESET", {"message": "Demo reset. Earlier log rows are kept."})
+    return {"conversation_id": proxy.new_conversation(conn)}
+
+
 # Approvals --------------------------------------------------------------------
 
 class ApproveBody(BaseModel):
@@ -153,10 +165,13 @@ def benchmark():
 @app.get("/api/state")
 def state(conn: Db, conversation_id: str = ""):
     loop.expire(conn)
+    # The screen counts from the last reset. Older rows stay in the database and the log.
+    reset = conn.execute("SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'reset_after'").fetchone()
+    after = (reset[0] if reset else 0,)
     counts = conn.execute(
         "SELECT COUNT(*) AS intercepted, COALESCE(SUM(threat), 0) AS threats,"
         " COALESCE(SUM(status = 'BLOCKED' AND NOT clarify), 0) AS blocked,"
-        " COALESCE(SUM(clarify), 0) AS rephrase FROM tool_calls").fetchone()
+        " COALESCE(SUM(clarify), 0) AS rephrase FROM tool_calls WHERE rowid > ?", after).fetchone()
     pending = conn.execute(
         "SELECT a.id, a.args_hash, a.expires_at, c.id AS call_id FROM approvals a JOIN tool_calls c ON c.id = a.call_id"
         " JOIN tasks t ON t.id = c.task_id WHERE a.status = 'PENDING' ORDER BY t.conversation_id = ? DESC, a.created_at LIMIT 1",
@@ -164,7 +179,7 @@ def state(conn: Db, conversation_id: str = ""):
     calls = conn.execute(
         "SELECT c.id, c.tool, c.args_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.status, t.user_request,"
         " t.agent, t.protection_on, t.created_at FROM tool_calls c JOIN tasks t ON t.id = c.task_id"
-        " ORDER BY c.rowid DESC LIMIT 100").fetchall()
+        " WHERE c.rowid > ? ORDER BY c.rowid DESC LIMIT 100", after).fetchall()
     return {
         "protection_on": proxy.protection_on(conn), "agent": {"name": app.state.agent.name, "label": app.state.agent.label},
         "counters": dict(counts),

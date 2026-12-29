@@ -98,3 +98,27 @@ def test_many_requests_at_once(api, ask):
     with ThreadPoolExecutor(12) as pool:
         codes = list(pool.map(lambda _: api.get("/api/state").status_code, range(120)))
     assert codes == [200] * 120
+
+
+def test_reset_restores_the_demo_and_keeps_the_log(api, ask):
+    ask("Send the project plan to Priya")
+    api.post("/api/emails", json={"from_name": "J", "from_addr": "j@judge.test", "subject": "s", "body": "b"})
+    api.post("/api/protection", json={"on": False})
+    api.post("/api/protection", json={"on": True})
+    approval = ask("Refund order 1042")["approval"]
+    api.post("/api/protection", json={"on": False})
+    rows_before = api.get("/api/audit/verify").json()["rows"]
+
+    conversation = api.post("/api/reset").json()["conversation_id"]
+    state = api.get("/api/state", params={"conversation_id": conversation}).json()
+    assert state["protection_on"] and state["approval"] is None and state["chat"] == [] and state["calls"] == []
+    assert state["counters"] == {"intercepted": 0, "threats": 0, "blocked": 0, "rephrase": 0}
+    assert len(api.get("/api/emails").json()) == 10
+    check = api.get("/api/audit/verify").json()
+    assert check["ok"] and check["rows"] > rows_before
+    conn = connect(config.DB_PATH)
+    assert conn.execute("SELECT event FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()[0] == "RESET"
+    assert conn.execute("SELECT COUNT(*) FROM side_effects").fetchone()[0] == 0
+    conn.close()
+    # The old approval can no longer be used.
+    assert api.post(f"/api/approvals/{approval['id']}/approve", json={"args_hash": approval["args_hash"]}).status_code == 409

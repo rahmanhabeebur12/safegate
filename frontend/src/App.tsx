@@ -19,7 +19,7 @@ function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[];
 }
 
 function Counter({ label, value, style = "" }: { label: string; value: number; style?: string }) {
-  return <div className="panel px-4 py-2"><div className={`text-3xl font-semibold tabular-nums ${style}`}>{value}</div><div className="text-slate-600">{label}</div></div>;
+  return <div className="panel flex items-baseline gap-2 px-3 py-1.5"><span className={`text-2xl font-bold tabular-nums ${style}`}>{value}</span><span className="text-sm text-slate-700">{label}</span></div>;
 }
 
 export function App() {
@@ -28,6 +28,7 @@ export function App() {
   const [left, setLeft] = useState<"Chat" | "Inbox">("Chat");
   const [right, setRight] = useState<"Audit log" | "Benchmark">("Audit log");
   const [verified, setVerified] = useState<{ ok: boolean; message: string } | null>(null);
+  const [inboxVersion, setInboxVersion] = useState(0);
   const [error, setError] = useState("");
   const current = useRef(conversation);
 
@@ -59,7 +60,18 @@ export function App() {
   };
   const newChat = async () => { const { id } = await post<{ id: string }>("/api/conversations"); open(id); return id; };
 
-  async function send(text: string) {
+  const reset = async () => {
+    open((await post<{ conversation_id: string }>("/api/reset")).conversation_id);
+    setInboxVersion((v) => v + 1);
+    setVerified(null);
+    setRight("Audit log");
+  };
+
+  async function send(text: string, simulate: boolean) {
+    if (simulate) {
+      open((await post<{ conversation_id: string }>("/api/simulate")).conversation_id);
+      return refresh();
+    }
     const go = (id: string) => post("/api/chat", { conversation_id: id, text });
     await go(current.current || (await newChat()));
     await refresh();
@@ -69,35 +81,35 @@ export function App() {
   const on = state.protection_on;
   return (
     <div className="flex min-h-full flex-col lg:h-full">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-2.5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-1.5">
         <h1 className="text-2xl font-semibold">SafeGate</h1>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">{state.agent.label}</span>
+        <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-800">Agent: {state.agent.label}</span>
         <div className="ml-auto flex flex-wrap items-center gap-3">
-          <button className="btn border-purple-300 text-purple-900" onClick={act(async () => open((await post<{ conversation_id: string }>("/api/simulate")).conversation_id))}>Simulate compromised agent</button>
+          <button className="btn" onClick={act(reset)}>Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
             className={`rounded-md px-3 py-1.5 font-semibold text-white ${on ? "bg-green-700" : "bg-red-700"}`}>Protection {on ? "ON" : "OFF"}</button>
         </div>
       </header>
       {!on && <p role="alert" className="bg-red-700 px-4 py-2 font-medium text-white">Protection is OFF. Decisions are logged but not enforced. This affects the simulated tools only.</p>}
       {error && <div className="px-4 pt-3"><ErrorNote message={error} /></div>}
-      <main className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <main className="grid min-h-0 flex-1 gap-3 p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section aria-label="Assistant" className="panel flex min-h-[70vh] flex-col lg:min-h-0">
           <div className="flex items-center justify-between border-b border-slate-200 px-3">
             <Tabs tabs={["Chat", "Inbox"] as const} value={left} onChange={setLeft} />
             <button className="btn" onClick={act(newChat)}>New chat</button>
           </div>
-          {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox />}
+          {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox key={inboxVersion} />}
         </section>
-        <section aria-label="Security" className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Counter label="Calls intercepted" value={state.counters.intercepted} />
+        <section aria-label="Security" className="flex min-h-0 flex-col gap-3">
+          <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
+            <Counter label="Intercepted" value={state.counters.intercepted} />
             <Counter label="Threats" value={state.counters.threats} style="text-red-800" />
             <Counter label="Blocked" value={state.counters.blocked} style="text-red-800" />
-            <Counter label="Needs rephrasing" value={state.counters.rephrase} />
+            <Counter label="Unclear" value={state.counters.rephrase} />
           </div>
           {state.approval && <ApprovalCard key={state.approval.id} approval={state.approval} onDone={refresh} />}
-          <div className="panel shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3">
+          <div className="panel min-h-0 flex-1 lg:overflow-y-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:sticky lg:top-0">
               <Tabs tabs={["Audit log", "Benchmark"] as const} value={right} onChange={setRight} />
               <div className="flex items-center gap-3 py-1.5">
                 {verified && <span role="status" className={`font-medium ${verified.ok ? "text-green-800" : "text-red-800"}`}>{verified.message}</span>}

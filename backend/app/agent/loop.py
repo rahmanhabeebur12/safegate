@@ -48,7 +48,8 @@ def run(conn: sqlite3.Connection, task_id: str, agent: Agent) -> None:
     try:
         _run(conn, task_id, agent)
     except AgentError as error:
-        stop(conn, task_id, f"{error}.")
+        if _is_running(conn, task_id):
+            stop(conn, task_id, f"{error}.")
     except Exception as error:
         stop(conn, task_id, f"Something went wrong ({type(error).__name__}), so the task was stopped.")
         raise
@@ -60,6 +61,8 @@ def _run(conn, task_id: str, agent: Agent) -> None:
     calls_made = conn.execute("SELECT COUNT(*) FROM tool_calls WHERE task_id = ?", (task_id,)).fetchone()[0]
     while True:
         while queue:
+            if not _is_running(conn, task_id):
+                return
             if calls_made >= MAX_CALLS:
                 return stop(conn, task_id, "I stopped because this task needed too many actions.")
             calls_made += 1
@@ -73,12 +76,18 @@ def _run(conn, task_id: str, agent: Agent) -> None:
         steps += 1
         conn.execute("UPDATE tasks SET step_count = ? WHERE id = ?", (steps, task_id))
         reply = agent.next(messages)
+        if not _is_running(conn, task_id):  # the demo was reset while the agent was thinking
+            return
         messages.append({"role": "assistant", "text": reply.text, "calls": reply.calls, "raw": reply.raw})
         queue = list(reply.calls)
         _save(conn, task_id, messages, queue)
         if not queue:
             conn.execute("UPDATE tasks SET status = 'DONE' WHERE id = ?", (task_id,))
             return
+
+
+def _is_running(conn, task_id: str) -> bool:
+    return conn.execute("SELECT status FROM tasks WHERE id = ?", (task_id,)).fetchone()["status"] == "RUNNING"
 
 
 def _answer(messages: list, queue: list, result: dict) -> None:
@@ -121,6 +130,18 @@ def _already_done(conn, task_id: str) -> str:
 def expire(conn: sqlite3.Connection) -> None:
     for task_id in approvals.expire_due(conn):
         stop(conn, task_id, "The approval ran out of time, so nothing was done. Ask again if you still want it.")
+
+
+def stop_all(conn: sqlite3.Connection, message: str) -> None:
+    """Close every pending approval without running it, and end every unfinished task."""
+    for row in conn.execute("SELECT id FROM approvals WHERE status = 'PENDING'").fetchall():
+        try:
+            approvals.reject(conn, row["id"])
+        except approvals.ApprovalError:
+            pass  # it ran out of time just now; expire() below closes it
+    expire(conn)
+    for row in conn.execute("SELECT id FROM tasks WHERE status IN ('RUNNING', 'WAITING')").fetchall():
+        stop(conn, row["id"], message)
 
 
 def recover(conn: sqlite3.Connection) -> None:

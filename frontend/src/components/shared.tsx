@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import type { Decision, Finding } from "../api";
 
 const DECISION_STYLE: Record<Decision, string> = {
-  ALLOW: "bg-green-100 text-green-900", ASK: "bg-amber-100 text-amber-900", BLOCK: "bg-red-100 text-red-900",
+  ALLOW: "bg-green-700 text-white", ASK: "bg-amber-400 text-black", BLOCK: "bg-red-700 text-white",
 };
 export function DecisionBadge({ decision }: { decision: Decision }) {
-  return <span className={`inline-block rounded px-2 py-0.5 text-sm font-semibold ${DECISION_STYLE[decision]}`}>{decision}</span>;
+  return <span className={`inline-block min-w-20 rounded px-2 py-0.5 text-center font-bold ${DECISION_STYLE[decision]}`}>{decision}</span>;
 }
 
 const ORIGIN: Record<string, [string, string]> = {
