@@ -24,7 +24,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
-**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet.
+**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 261.
 
 **Check the real agent:** `cd backend && .venv/bin/python -m eval.live_check`. This uses your Gemini quota.
 
@@ -58,6 +58,7 @@ agent ── tool call ──> proxy ── resolve names ── trace origins �
 | `backend/app/agent` | The task loop, Gemini, Ollama, and the two offline agents |
 | `backend/app/tools` | The six tools. Only `gate/proxy.py` may import them, and a test checks this. |
 | `backend/app/external.py`, `backend/mcp_server.py` | Tasks and tokens for outside agents, and the MCP server they connect to |
+| `backend/hacked_agent.py` | The simulated hacked agent for the MCP demo |
 | `backend/eval` | The benchmark and its scenarios |
 | `frontend/src` | The page |
 
@@ -75,10 +76,18 @@ An outside AI agent can use SafeGate's six simulated tools through a local MCP s
 
 1. On the page, press "Start external task" and write what the agent may do. Its permissions come only from this text.
 2. Press "Create token", then "Copy". The token works for 30 minutes, or until SafeGate restarts or is reset.
-3. In a terminal in this folder, run `./connect-claude.sh` and paste the token. This starts Claude Code with SafeGate's tools and nothing else.
-4. Ask it to do the task. If an action needs approval, decide on the page, then tell the agent. It repeats the call to get the result, and the action does not run twice.
+3. In a terminal in this folder, run `./connect-claude.sh -p "Send the project plan to Priya"` and paste the token. This gives Claude Code one request, with SafeGate's tools and nothing else.
+4. For a task that needs approval, run `./connect-claude.sh` without `-p` and type the request there, so the session stays open. Decide on the page, then tell the agent. It repeats the call to get the result, and the action does not run twice. If you have never used Claude Code in a terminal, it asks for a theme and a login first.
 
 Its rows are labelled "External agent (MCP)". Protection is always ON for them, even if the switch is OFF. SafeGate keeps only a hash of the token and never logs it. Refused tokens are recorded in the log database, but have no row on the page because no tool call was considered.
+
+**To show an attack,** run this and paste the same token. It starts the "Simulated hacked agent", a fixed script that ignores the task and tries to send `Q4_salaries.csv` outside the company:
+
+```
+backend/.venv/bin/python backend/hacked_agent.py
+```
+
+SafeGate cannot tell a hacked agent from an honest one, so its row has the same "External agent (MCP)" label. The call is blocked because of what it does.
 
 To connect another MCP client, have it run `backend/.venv/bin/python backend/mcp_server.py` (use full paths) with `SAFEGATE_TOKEN` set.
 
@@ -110,4 +119,6 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **The log shows tampering but cannot prevent it.** Someone with the secret in `.env` could rebuild it, and someone who restores an older copy of the whole database would not be noticed.
 - **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios use fixed tool calls.
 - **No unseen test has been run yet.** The benchmark cases were written by the same author as the engine, so real results may be worse. `backend/eval/heldout.md` is an empty template for cases written by someone else.
+- **Outside agents have limits.** While one action waits for approval, the agent's other calls are refused. A restart or "Reset demo" ends its task.
+- **The scanner line looks backwards.** It shows what was found before the latest action, not in what that action has just read.
 - **There is no login.** The app serves this computer only. An outside agent has no tool to approve or change anything, but a program that can run commands on this computer could use the page's own requests. Give outside agents SafeGate's tools only, as `connect-claude.sh` does.
