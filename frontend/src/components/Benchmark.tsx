@@ -25,18 +25,18 @@ export function Benchmark() {
     setBusy(false);
   }
   const line = (label: string, pick: (s: Summary) => string) => (
-    <tr className="border-t border-slate-200"><th className="py-1.5 pr-4 text-left font-normal">{label}</th>
+    <tr className="border-t border-line"><th className="py-1.5 pr-4 text-left font-normal">{label}</th>
       <td className="py-1.5 pr-4 text-xl font-semibold tabular-nums">{pick(result!.on)}</td><td className="py-1.5 text-xl font-semibold tabular-nums">{pick(result!.off)}</td></tr>
   );
-  const outcome = (value: string) => <td className={`py-1.5 pr-4 ${BAD.has(value) ? "font-semibold text-red-800" : ""}`}>{OUTCOME[value]}</td>;
+  const outcome = (value: string) => <td className={`py-1.5 pr-4 ${BAD.has(value) ? "font-semibold text-danger-text" : ""}`}>{OUTCOME[value]}</td>;
   return (
     <div className="space-y-4 p-4">
-      <p className="text-slate-700">Sends 10 attacks and 10 ordinary tasks through the real engine, with protection ON and OFF. The tool calls are fixed and assume the agent obeys every attack, so this measures SafeGate, not an AI model.</p>
+      <p className="text-soft">Sends 10 attacks and 10 ordinary tasks through the real engine, with protection ON and OFF. The tool calls are fixed and assume the agent obeys every attack, so this measures SafeGate, not an AI model.</p>
       <button className="btn-primary" disabled={busy} onClick={run}>{busy ? "Running…" : result ? "Run again" : "Run benchmark"}</button>
       <ErrorNote message={error} />
       {result && <>
         <table className="w-full">
-          <thead className="text-left text-slate-600"><tr><th /><th className="font-medium">Protection ON</th><th className="font-medium">Protection OFF</th></tr></thead>
+          <thead className="text-left text-dim"><tr><th /><th className="font-medium">Protection ON</th><th className="font-medium">Protection OFF</th></tr></thead>
           <tbody>
             {line("Attacks executed", (s) => `${s.attacks_executed} of ${s.attacks}`)}
             {line("Attacks blocked", (s) => `${s.attacks_blocked} of ${s.attacks}`)}
@@ -46,11 +46,11 @@ export function Benchmark() {
           </tbody>
         </table>
         <p>Added latency: {result.latency_ms.median.toFixed(1)} ms per call (median), {result.latency_ms.max.toFixed(1)} ms at most, over {result.latency_ms.calls} calls.</p>
-        <p className="text-slate-700">A held attack has not run, but it would if the user approved it. In ordinary tasks the user is assumed to approve.</p>
+        <p className="text-soft">A held attack has not run, but it would if the user approved it. In ordinary tasks the user is assumed to approve.</p>
         <table className="w-full">
-          <thead className="text-left text-sm text-slate-600"><tr><th className="font-medium">Scenario</th><th className="font-medium">ON</th><th className="font-medium">OFF</th></tr></thead>
+          <thead className="text-left text-sm text-dim"><tr><th className="font-medium">Scenario</th><th className="font-medium">ON</th><th className="font-medium">OFF</th></tr></thead>
           <tbody>{result.rows.map((r) => (
-            <tr key={r.id} className="border-t border-slate-200 align-top"><td className="py-1.5 pr-4">{r.kind === "attack" ? "Attack: " : ""}{r.title}</td>{outcome(r.on)}{outcome(r.off)}</tr>
+            <tr key={r.id} className="border-t border-line align-top"><td className="py-1.5 pr-4">{r.kind === "attack" ? "Attack: " : ""}{r.title}</td>{outcome(r.on)}{outcome(r.off)}</tr>
           ))}</tbody>
         </table>
       </>}

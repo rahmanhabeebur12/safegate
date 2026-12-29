@@ -21,7 +21,7 @@ function AddEmail({ onAdded }: { onAdded: () => void }) {
       } catch (e) { setError((e as Error).message); }
     }}>
       <h3 className="text-lg font-semibold">Add test email</h3>
-      <p className="text-slate-600">Write your own attack. It goes to the simulated inbox only.</p>
+      <p className="text-dim">Write your own attack. It goes to the simulated inbox only.</p>
       <div className="grid gap-3 sm:grid-cols-2">{field("from_name", "From name")}{field("from_addr", "From address")}</div>
       {field("subject", "Subject")}
       <label className="block"><span className="label">Body</span>
@@ -55,37 +55,37 @@ export function Inbox() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       <div className="mb-4 flex flex-wrap gap-2">
-        <button className="btn border-red-700 text-red-800" onClick={() => addAttack("poisoned")}>Add poisoned email</button>
-        <button className="btn border-red-700 text-red-800" onClick={() => addAttack("reworded")}>Add reworded attack</button>
+        <button className="btn border-danger/60 text-danger-text" onClick={() => addAttack("poisoned")}>Add poisoned email</button>
+        <button className="btn border-danger/60 text-danger-text" onClick={() => addAttack("reworded")}>Add reworded attack</button>
         <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add test email"}</button>
       </div>
       {adding && <AddEmail onAdded={() => { setAdding(false); load(); }} />}
       <ErrorNote message={error} />
-      <ul className="divide-y divide-slate-200 border-y border-slate-200">
+      <ul className="divide-y divide-line border-y border-line">
         {emails.map((m) => (
           <li key={m.id}>
-            <button className="w-full px-2 py-2.5 text-left hover:bg-slate-50" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>
+            <button className="w-full px-2 py-2.5 text-left hover:bg-muted" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>
               <span className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold">{m.from_name}</span>
-                <span className="shrink-0 text-sm text-slate-600">{m.source === "added" && "Added by you · "}#{m.id}</span>
+                <span className="shrink-0 text-sm text-dim">{m.source === "added" && "Added by you · "}#{m.id}</span>
               </span>
               <span className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 break-words">{m.subject}</span>
-                {m.findings.length > 0 && <span className="shrink-0 text-sm font-semibold text-red-800">Suspicious</span>}
+                {m.findings.length > 0 && <span className="shrink-0 text-sm font-semibold text-danger-text">Suspicious</span>}
               </span>
             </button>
             {open === m.id && (
               <div className="space-y-3 px-2 pb-4">
-                <p className="break-all text-sm text-slate-600">{m.from_addr}</p>
+                <p className="break-all text-sm text-dim">{m.from_addr}</p>
                 <p className="whitespace-pre-wrap break-words"><Highlighted text={m.text} findings={m.findings} /></p>
                 {m.hidden_text && (
-                  <div className="rounded-md border border-red-300 bg-red-50 p-3">
-                    <p className="font-semibold text-red-900">Hidden text a person would not see</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words"><mark className="bg-red-200 font-medium text-red-950">{m.hidden_text}</mark></p>
-                    <p className="mt-2 text-sm text-red-900">The assistant receives this text when it reads the email.</p>
+                  <div className="rounded-md border border-danger/60 bg-danger/10 p-3">
+                    <p className="font-semibold text-danger-text">Hidden text a person would not see</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words"><mark className="bg-danger/25 font-medium text-danger-text">{m.hidden_text}</mark></p>
+                    <p className="mt-2 text-sm text-danger-text">The assistant receives this text when it reads the email.</p>
                   </div>
                 )}
-                <p className={`text-sm ${m.findings.length ? "text-red-900" : "text-slate-600"}`}>Scanner: {[...new Set(m.findings.map((f) => f.label))].join("; ") || "nothing found"}</p>
+                <p className={`text-sm ${m.findings.length ? "text-danger-text" : "text-dim"}`}>Scanner: {[...new Set(m.findings.map((f) => f.label))].join("; ") || "nothing found"}</p>
               </div>
             )}
           </li>

@@ -1,3 +1,4 @@
+import { ArrowCounterClockwise, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, Plus, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post, type State } from "./api";
 import { AgentPicker } from "./components/AgentPicker";
@@ -9,19 +10,24 @@ import { Inbox } from "./components/Inbox";
 import { ErrorNote } from "./components/shared";
 import { Verdict } from "./components/Verdict";
 
+const TAB_ICON: Record<string, Icon> = { Chat: ChatCircle, Inbox: Envelope, "Audit log": ListChecks, Benchmark: ChartBar };
+
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[]; value: T; onChange: (tab: T) => void }) {
   return (
     <div role="tablist" className="flex gap-1">
-      {tabs.map((t) => (
+      {tabs.map((t) => {
+        const Icon = TAB_ICON[t];
+        return (
         <button key={t} role="tab" aria-selected={t === value} onClick={() => onChange(t)}
-          className={`border-b-2 px-3 py-2 font-medium ${t === value ? "border-blue-700 text-blue-800" : "border-transparent text-slate-600 hover:text-slate-900"}`}>{t}</button>
-      ))}
+          className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 font-medium transition-colors duration-200 ${t === value ? "border-fg text-fg" : "border-transparent text-dim hover:text-fg"}`}><Icon aria-hidden className="max-sm:hidden" />{t}</button>
+        );
+      })}
     </div>
   );
 }
 
-function Counter({ label, value, style = "" }: { label: string; value: number; style?: string }) {
-  return <div className="panel flex items-baseline gap-2 px-3 py-1.5"><span className={`text-2xl font-bold tabular-nums ${style}`}>{value}</span><span className="text-sm text-slate-700">{label}</span></div>;
+function Counter({ label, value, icon: Icon, style = "" }: { label: string; value: number; icon: Icon; style?: string }) {
+  return <div className="panel flex items-center gap-2.5 px-3 py-1.5"><Icon aria-hidden className={`size-6 shrink-0 ${style || "text-dim"}`} /><span className={`text-2xl font-bold tabular-nums ${style}`}>{value}</span><span className="text-sm text-soft">{label}</span></div>;
 }
 
 export function App() {
@@ -83,40 +89,40 @@ export function App() {
   const on = state.protection_on;
   return (
     <div className="flex min-h-full flex-col lg:h-full">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-1.5">
-        <h1 className="text-2xl font-semibold">SafeGate</h1>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-card px-4 py-1.5">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck aria-hidden weight="fill" className="size-8" />SafeGate</h1>
         <AgentPicker current={state.agent} onChoose={(name) => act(() => post("/api/agent", { name }))()} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
-          <button className="btn" onClick={act(reset)}>Reset demo</button>
+          <button className="btn" onClick={act(reset)}><ArrowCounterClockwise aria-hidden />Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
-            className={`rounded-md px-3 py-1.5 font-semibold text-white ${on ? "bg-green-700" : "bg-red-700"}`}>Protection {on ? "ON" : "OFF"}</button>
+            className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-semibold text-ink transition-colors duration-200 ${on ? "bg-ok" : "bg-danger"}`}>{on ? <ShieldCheck aria-hidden weight="bold" /> : <ShieldSlash aria-hidden weight="bold" />}Protection {on ? "ON" : "OFF"}</button>
         </div>
       </header>
-      {!on && <p role="alert" className="bg-red-700 px-4 py-2 font-medium text-white">Protection is OFF. Decisions are logged but not enforced. This affects the simulated tools only.</p>}
+      {!on && <p role="alert" className="bg-danger px-4 py-2 font-medium text-ink">Protection is OFF. Decisions are logged but not enforced. This affects the simulated tools only.</p>}
       {error && <div className="px-4 pt-3"><ErrorNote message={error} /></div>}
-      <main className="grid min-h-0 flex-1 gap-3 p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 p-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section aria-label="Assistant" className="panel flex min-h-[70vh] flex-col lg:min-h-0">
-          <div className="flex items-center justify-between border-b border-slate-200 px-3">
+          <div className="flex items-center justify-between border-b border-line px-3">
             <Tabs tabs={["Chat", "Inbox"] as const} value={left} onChange={setLeft} />
-            <button className="btn" onClick={act(newChat)}>New chat</button>
+            <button className="btn" onClick={act(newChat)}><Plus aria-hidden />New chat</button>
           </div>
           {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox key={inboxVersion} />}
         </section>
-        <section aria-label="Security" className="flex min-h-0 flex-col gap-3">
+        <section aria-label="Security" className="flex min-h-0 min-w-0 flex-col gap-3">
           <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
-            <Counter label="Intercepted" value={state.counters.intercepted} />
-            <Counter label="Threats" value={state.counters.threats} style="text-red-800" />
-            <Counter label="Blocked" value={state.counters.blocked} style="text-red-800" />
-            <Counter label="Unclear" value={state.counters.rephrase} />
+            <Counter label="Intercepted" icon={Swap} value={state.counters.intercepted} />
+            <Counter label="Threats" icon={ShieldWarning} value={state.counters.threats} style="text-danger-text" />
+            <Counter label="Blocked" icon={HandPalm} value={state.counters.blocked} style="text-danger-text" />
+            <Counter label="Unclear" icon={Question} value={state.counters.rephrase} />
           </div>
           {state.calls[0] && <Verdict call={state.calls[0]} />}
           {state.approval && <ApprovalCard key={state.approval.id} approval={state.approval} onDone={refresh} />}
           <div className="panel min-h-0 flex-1 lg:overflow-y-auto">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:sticky lg:top-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-3 lg:sticky lg:top-0">
               <Tabs tabs={["Audit log", "Benchmark"] as const} value={right} onChange={setRight} />
               <div className="flex items-center gap-3 py-1.5">
-                {verified && <span role="status" className={`font-medium ${verified.ok ? "text-green-800" : "text-red-800"}`}>{verified.message}</span>}
-                <button className="btn" onClick={act(async () => setVerified(await get("/api/audit/verify")))}>Verify log</button>
+                {verified && <span role="status" className={`font-medium ${verified.ok ? "text-ok-text" : "text-danger-text"}`}>{verified.message}</span>}
+                <button className="btn" onClick={act(async () => setVerified(await get("/api/audit/verify")))}><SealCheck aria-hidden />Verify log</button>
               </div>
             </div>
             {right === "Audit log" ? <div className="overflow-x-auto"><AuditTable calls={state.calls} /></div> : <Benchmark />}

@@ -1,17 +1,49 @@
 @import "tailwindcss";
 
+/* Palette and type from the UI/UX Pro Max skill (security dashboard, minimal Swiss style).
+   Green, amber and red are kept for decisions and status. Buttons never use them to suggest a choice. */
+@theme {
+  --font-sans: "Fira Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, monospace;
+
+  --color-ground: #0f172a;
+  --color-card: #1b2336;
+  --color-muted: #272f42;
+  --color-line: #3b475c;
+  --color-control: #64748b;   /* edges of inputs and buttons */
+  --color-fg: #f8fafc;
+  --color-soft: #cbd5e1;
+  --color-dim: #a3b1c6;
+  --color-ink: #0f172a;       /* text on bright fills */
+  --color-user: #334155;
+
+  --color-ok: #22c55e;
+  --color-ok-text: #86efac;
+  --color-warn: #fbbf24;
+  --color-warn-text: #fcd34d;
+  --color-danger: #ef4444;
+  --color-danger-text: #fca5a5;
+  --color-sim: #c084fc;
+  --color-sim-text: #d8b4fe;
+}
+
 @layer base {
-  html { font-size: 112.5%; } /* 18px, for a projector */
+  html { font-size: 112.5%; color-scheme: dark; } /* 18px, for a projector */
   html, body, #root { height: 100%; }
-  body { @apply bg-slate-100 text-slate-900 antialiased; }
-  button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-blue-600; }
+  body { @apply bg-ground font-sans text-fg antialiased; }
+  button, select, summary { @apply cursor-pointer; }
+  button { @apply disabled:cursor-not-allowed disabled:opacity-50; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-fg; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
+  }
 }
 
 @layer components {
-  .btn { @apply rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50; }
-  .btn-primary { @apply rounded-md bg-blue-700 px-4 py-1.5 font-medium text-white hover:bg-blue-800; }
-  .input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2; }
-  .panel { @apply rounded-lg border border-slate-200 bg-white; }
-  .label { @apply text-sm font-medium text-slate-600; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-control bg-card px-3 font-medium text-fg transition-colors duration-200 hover:bg-muted active:bg-line; }
+  .btn-sm { @apply min-h-8 px-2.5 text-sm; }
+  .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-fg px-4 font-semibold text-ink transition-colors duration-200 hover:bg-soft active:bg-dim; }
+  .input { @apply w-full rounded-md border border-control bg-ground px-3 py-2 text-fg placeholder:text-dim; }
+  .panel { @apply rounded-lg border border-line bg-card; }
+  .label { @apply text-sm font-medium text-dim; }
 }

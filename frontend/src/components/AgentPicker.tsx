@@ -13,10 +13,10 @@ export function AgentPicker({ current, onChoose }: { current: { name: string; la
   const shown = options.length ? options : [{ ...current, available: true, detail: "" }];
   const active = options.find((o) => o.name === current.name);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="flex items-center gap-2 font-medium">Agent
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <label className="flex min-w-0 items-center gap-2 font-medium">Agent
         <select value={current.name} onChange={(e) => onChoose(e.target.value)}
-          className={`rounded-md border px-2 py-1.5 ${current.name === "compromised" ? "border-purple-400 bg-purple-100 text-purple-950" : "border-slate-300 bg-white"}`}>
+          className={`min-h-10 min-w-0 rounded-md border px-2 ${current.name === "compromised" ? "border-sim/70 bg-sim/15 text-sim-text" : "border-line bg-card"}`}>
           {shown.map((o) => (
             <option key={o.name} value={o.name} disabled={!o.available}>
               {o.name === current.name ? current.label : o.label}{!o.available && `: ${o.detail}`}
@@ -24,7 +24,7 @@ export function AgentPicker({ current, onChoose }: { current: { name: string; la
           ))}
         </select>
       </label>
-      {active && !active.available && <span role="status" className="text-sm font-semibold text-red-800">Not available: {active.detail}</span>}
+      {active && !active.available && <span role="status" className="text-sm font-semibold text-danger-text">Not available: {active.detail}</span>}
     </div>
   );
 }
