@@ -92,9 +92,10 @@ export function App() {
   return (
     <div className="flex min-h-full flex-col lg:h-full">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-card px-4 py-1.5">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><ShieldCheck aria-hidden weight="fill" className="size-8" />SafeGate</h1>
+        <h1 className="text-2xl font-semibold"><a href="/home" title="Home" className="flex items-center gap-2"><ShieldCheck aria-hidden weight="fill" className="size-8" />SafeGate</a></h1>
         <AgentPicker current={state.agent} onChoose={(name) => act(() => post("/api/agent", { name }))()} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
+          <a className="text-sm text-dim underline-offset-4 transition-colors duration-200 hover:text-fg hover:underline" href="/architecture">Architecture</a>
           <a className="btn btn-sm" href="/admin" target="_blank" rel="noopener noreferrer"><LockKey aria-hidden />Admin</a>
           <button className="btn" aria-pressed={left === "External"} onClick={() => setLeft("External")}><PlugsConnected aria-hidden />Start external task</button>
           <button className="btn" onClick={act(reset)}><ArrowCounterClockwise aria-hidden />Reset demo</button>

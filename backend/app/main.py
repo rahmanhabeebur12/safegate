@@ -514,9 +514,13 @@ def add_reworded_email(conn: Db):
 
 
 if UI_DIR.exists():
+    @app.get("/home")
+    @app.get("/home/")
+    @app.get("/architecture")
+    @app.get("/architecture/")
     @app.get("/admin")
     @app.get("/admin/")
-    def admin_page():
+    def page():  # one built page; it reads the address and shows the right screen
         return FileResponse(UI_DIR / "index.html")
 
     app.mount("/", StaticFiles(directory=UI_DIR, html=True))

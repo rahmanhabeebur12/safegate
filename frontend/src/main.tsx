@@ -7,10 +7,15 @@ import "@fontsource/fira-sans/latin-ext-600.css";
 import "@fontsource/fira-sans/latin-700.css";
 import "@fontsource/fira-sans/latin-ext-700.css";
 import "@fontsource/fira-code/latin-500.css";
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { AdminApp } from "./AdminApp";
 import { App } from "./App";
+import { ArchitecturePage } from "./ArchitecturePage";
+import { HomePage } from "./HomePage";
 import "./index.css";
 
-createRoot(document.getElementById("root")!).render(<StrictMode>{/^\/admin\/?$/.test(location.pathname) ? <AdminApp /> : <App />}</StrictMode>);
+const PAGES: Record<string, () => ReactNode> = { "/home": HomePage, "/architecture": ArchitecturePage, "/admin": AdminApp };
+const Page = PAGES[location.pathname.replace(/\/$/, "")] ?? App;
+
+createRoot(document.getElementById("root")!).render(<StrictMode><Page /></StrictMode>);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { describe, get, post, toolName, type AdminBoard, type AdminCall, type AdminRow, type AdminSession } from "./api";
 import { OriginRows } from "./components/ApprovalCard";
 import { AgentTag, DecisionBadge, ErrorNote, ForwardStatus, Highlighted, SourceLabel } from "./components/shared";
+import { SiteNav } from "./components/SiteNav";
 
 const TABS = { queue: "Review queue", blocked: "All blocked", history: "History" } as const;
 const EMPTY = { queue: "Nothing is waiting for review.", blocked: "Nothing has been blocked yet.", history: "No request has been decided yet." };
@@ -21,7 +22,7 @@ export function AdminApp() {
         <ErrorNote message={error} />
         {session && !session.enabled && <p className="text-soft">The admin board is disabled. Set <code className="font-mono text-sm">ADMIN_PASSWORD</code> in <code className="font-mono text-sm">.env</code> and restart SafeGate.</p>}
         {session?.enabled && <Login onSignedIn={setSession} />}
-        <a className="inline-block text-sm text-dim underline" href="/">Back to the assistant</a>
+        <SiteNav />
       </div>
     </main>
   );
@@ -70,7 +71,8 @@ function Board({ csrf, onSignedOut }: { csrf: string; onSignedOut: () => void })
               {TABS[t]}{t === "queue" && board ? ` (${board.queue.length})` : ""}</button>
           ))}
         </div>
-        <button className="btn ml-auto" onClick={async () => { try { await post("/api/admin/logout", {}, csrf); } catch { /* the session had already ended */ } onSignedOut(); }}><SignOut aria-hidden />Sign out</button>
+        <div className="ml-auto"><SiteNav /></div>
+        <button className="btn" onClick={async () => { try { await post("/api/admin/logout", {}, csrf); } catch { /* the session had already ended */ } onSignedOut(); }}><SignOut aria-hidden />Sign out</button>
       </header>
       {error && <div className="px-4 pt-3"><ErrorNote message={error} /></div>}
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 p-3 max-lg:overflow-y-auto lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
