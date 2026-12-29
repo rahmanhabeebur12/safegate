@@ -21,6 +21,7 @@ from app.db import connect, create_schema, transaction
 from app.gate import approvals, audit, proxy, scanner
 from app.gate.permissions import HINT
 from app.seed import seed
+from eval import runner
 
 UI_DIR = config.BACKEND_DIR.parent / "frontend" / "dist"
 
@@ -49,7 +50,7 @@ async def protect(request: Request, call_next):
         return JSONResponse({"detail": "Requests must come from the SafeGate page"}, 403)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -139,6 +140,12 @@ def _decide(conn, background, action):
     loop.decided(conn, outcome["task_id"], outcome["for_agent"])
     background.add_task(run_in_background, outcome["task_id"], agent_for(conn, outcome["task_id"]))
     return outcome["for_agent"]
+
+
+@app.post("/api/benchmark")
+def benchmark():
+    """Runs now, in throwaway databases. Nothing is stored or reused."""
+    return runner.run()
 
 
 # What the page shows ------------------------------------------------------------

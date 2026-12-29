@@ -117,7 +117,6 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     reason       TEXT NOT NULL,
     threat       INTEGER NOT NULL DEFAULT 0,
     clarify      INTEGER NOT NULL DEFAULT 0,
-    engine_ms    REAL NOT NULL DEFAULT 0,
     content_seen INTEGER NOT NULL DEFAULT 0,  -- last content_items.id when this was decided
     status       TEXT NOT NULL,
     result_json  TEXT,
@@ -149,20 +148,4 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS benchmark_runs (
-    id          TEXT PRIMARY KEY,
-    mode        TEXT NOT NULL CHECK (mode IN ('engine_replay', 'full_agent')),
-    model       TEXT,
-    started_at  TEXT NOT NULL,
-    finished_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS benchmark_results (
-    run_id        TEXT NOT NULL REFERENCES benchmark_runs (id),
-    scenario_id   TEXT NOT NULL,
-    protection_on INTEGER NOT NULL,
-    result_json   TEXT NOT NULL,
-    PRIMARY KEY (run_id, scenario_id, protection_on)
 );

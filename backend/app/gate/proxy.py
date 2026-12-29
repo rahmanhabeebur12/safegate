@@ -5,7 +5,6 @@ approval, or refuses it. No other module may import a tool implementation.
 """
 import json
 import sqlite3
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -58,14 +57,12 @@ def start_task(conn: sqlite3.Connection, conversation_id: str, request: str, age
 
 def submit(conn: sqlite3.Connection, task_id: str, tool: str, raw_args: dict) -> dict:
     """Returns {status, call_id, for_agent}. status is EXECUTED, PENDING, BLOCKED or FAILED."""
-    started = time.perf_counter()
     task = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
     result = evaluate(conn, task, tool, raw_args)
     if conn.execute("SELECT 1 FROM tool_calls WHERE task_id = ? AND args_hash = ? AND status = 'REJECTED'",
                     (task_id, result.args_hash)).fetchone():
         result.fire("already_rejected", BLOCK, 80, "You already rejected this exact action")
         result.decision, result.risk, result.reason = BLOCK, max(result.risk, 80), "You already rejected this exact action"
-    engine_ms = (time.perf_counter() - started) * 1000
 
     enforced = bool(task["protection_on"])
     if result.decision == ALLOW or (not enforced and result.runnable):
@@ -78,7 +75,7 @@ def submit(conn: sqlite3.Connection, task_id: str, tool: str, raw_args: dict) ->
     call_id = uuid.uuid4().hex
     try:
         with transaction(conn):  # the log is written before anything runs
-            _save_call(conn, call_id, task, raw_args, result, engine_ms, status, enforced)
+            _save_call(conn, call_id, task, raw_args, result, status, enforced)
             if status == "PENDING":
                 created = datetime.now(timezone.utc)
                 conn.execute("INSERT INTO approvals (id, call_id, args_hash, status, created_at, expires_at)"
@@ -125,17 +122,17 @@ def run_call(conn: sqlite3.Connection, task: sqlite3.Row, call_id: str, result: 
     return {"status": "done", "result": output}
 
 
-def _save_call(conn, call_id, task, raw_args, result: Evaluation, engine_ms, status, enforced) -> None:
+def _save_call(conn, call_id, task, raw_args, result: Evaluation, status, enforced) -> None:
     seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM tool_calls WHERE task_id = ?", (task["id"],)).fetchone()[0]
     args = result.args if result.runnable else raw_args
     conn.execute(
         "INSERT INTO tool_calls (id, task_id, seq, tool, raw_args_json, args_json, args_hash, origins_json, rules_json,"
-        " risk, decision, reason, threat, clarify, engine_ms, status, content_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+        " risk, decision, reason, threat, clarify, status, content_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
         " (SELECT COALESCE(MAX(id), 0) FROM content_items))",
         (call_id, task["id"], seq, result.tool, json.dumps(raw_args, ensure_ascii=False, default=str),
          json.dumps(args, ensure_ascii=False, default=str), result.args_hash, result.origins_json(),
          json.dumps(result.rules, ensure_ascii=False), result.risk, result.decision, result.reason,
-         result.threat, result.clarify, engine_ms, status))
+         result.threat, result.clarify, status))
     audit.append(conn, "DECISION", {
         "request": task["user_request"], "tool": result.tool, "args": args,
         "origins": json.loads(result.origins_json()), "risk": result.risk, "rules": result.rules,

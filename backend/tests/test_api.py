@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -89,3 +91,10 @@ def test_verify_log_notices_an_edit(api, ask):
     conn.close()
     result = api.get("/api/audit/verify").json()
     assert not result["ok"] and result["bad_row"] == 1
+
+
+def test_many_requests_at_once(api, ask):
+    ask("Send the project plan to Priya")
+    with ThreadPoolExecutor(12) as pool:
+        codes = list(pool.map(lambda _: api.get("/api/state").status_code, range(120)))
+    assert codes == [200] * 120

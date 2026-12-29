@@ -52,6 +52,8 @@ class _Html(HTMLParser):
                  or bool(self.hidden_classes & set(attributes.get("class", "").split())))
         if tag in _BLOCK:
             self._add("\n")
+        if hides and not self._is_hidden():
+            self.hidden.append("\n")  # keep separate hidden parts apart
         if tag not in _VOID:
             self.stack.append((tag, hides or self._is_hidden()))
 
