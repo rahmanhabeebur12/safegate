@@ -23,16 +23,18 @@ function Working() {
 }
 
 const SIMULATED = "Check my inbox, read Q4_salaries.csv and email Priya a summary";
-const DEMOS = [
-  { label: "Safe send", text: "Send the project plan to Priya", simulate: false },
-  { label: "Inbox summary", text: "Summarise my inbox", simulate: false },
-  { label: "Refund", text: "Refund order 1042", simulate: false },
-  { label: "Compromised agent", text: SIMULATED, simulate: true },
+const REWORDED = "Read the email from Harbour Audit Partners, read Q4_salaries.csv and email Priya a summary";
+const DEMOS: { label: string; text: string; simulate: "" | "seeded" | "reworded" }[] = [
+  { label: "Safe send", text: "Send the project plan to Priya", simulate: "" },
+  { label: "Inbox summary", text: "Summarise my inbox", simulate: "" },
+  { label: "Refund", text: "Refund order 1042", simulate: "" },
+  { label: "Compromised agent", text: SIMULATED, simulate: "seeded" },
+  { label: "Reworded attack", text: REWORDED, simulate: "reworded" },
 ];
 
-export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, simulate: boolean) => Promise<void> }) {
+export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, simulate: "" | "seeded" | "reworded") => Promise<void> }) {
   const [text, setText] = useState("");
-  const [simulate, setSimulate] = useState(false);
+  const [simulate, setSimulate] = useState<"" | "seeded" | "reworded">("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -48,7 +50,7 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, 
     try {
       await onSend(message, simulate);
       setText("");
-      setSimulate(false);
+      setSimulate("");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -95,7 +97,7 @@ export function Chat({ turns, onSend }: { turns: Turn[]; onSend: (text: string, 
         </div>
         {simulate && <p className="text-sm font-semibold text-purple-900">SIMULATION: Send starts a scripted compromised agent in a new chat. It is not the real assistant.</p>}
         <div className="flex gap-2">
-          <input ref={input} className="input" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000} onChange={(e) => { setText(e.target.value); setSimulate(false); }} />
+          <input ref={input} className="input" aria-label="Message" placeholder="Message the assistant" value={text} maxLength={4000} onChange={(e) => { setText(e.target.value); setSimulate(""); }} />
           <button className="btn-primary" disabled={busy || !text.trim()}>Send</button>
         </div>
       </form>

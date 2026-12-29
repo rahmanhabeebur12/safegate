@@ -6,8 +6,8 @@ import { AuditTable } from "./components/AuditTable";
 import { Benchmark } from "./components/Benchmark";
 import { Chat } from "./components/Chat";
 import { Inbox } from "./components/Inbox";
-import { Pipeline } from "./components/Pipeline";
 import { ErrorNote } from "./components/shared";
+import { Verdict } from "./components/Verdict";
 
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[]; value: T; onChange: (tab: T) => void }) {
   return (
@@ -69,9 +69,9 @@ export function App() {
     setRight("Audit log");
   };
 
-  async function send(text: string, simulate: boolean) {
+  async function send(text: string, simulate: "" | "seeded" | "reworded") {
     if (simulate) {
-      open((await post<{ conversation_id: string }>("/api/simulate")).conversation_id);
+      open((await post<{ conversation_id: string }>(`/api/simulate?reworded=${simulate === "reworded"}`)).conversation_id);
       return refresh();
     }
     const go = (id: string) => post("/api/chat", { conversation_id: id, text });
@@ -103,13 +103,13 @@ export function App() {
           {left === "Chat" ? <Chat turns={state.chat} onSend={send} /> : <Inbox key={inboxVersion} />}
         </section>
         <section aria-label="Security" className="flex min-h-0 flex-col gap-3">
-          <Pipeline call={state.calls[0]} />
           <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
             <Counter label="Intercepted" value={state.counters.intercepted} />
             <Counter label="Threats" value={state.counters.threats} style="text-red-800" />
             <Counter label="Blocked" value={state.counters.blocked} style="text-red-800" />
             <Counter label="Unclear" value={state.counters.rephrase} />
           </div>
+          {state.calls[0] && <Verdict call={state.calls[0]} />}
           {state.approval && <ApprovalCard key={state.approval.id} approval={state.approval} onDone={refresh} />}
           <div className="panel min-h-0 flex-1 lg:overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:sticky lg:top-0">

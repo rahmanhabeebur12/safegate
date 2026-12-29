@@ -66,7 +66,7 @@ Three ideas matter most:
 - **Reading confidential data marks the whole chat.** Every later message counts as confidential, even if the wording changes. "New chat" clears this.
 - **Any error means BLOCK.** If the log cannot be written, the tool does not run.
 
-The bar at the top right shows the latest tool call in four steps: the frozen scope, the agent's proposal, the origin and sensitivity trace, and the verdict. The time covers the checks, the log writes and the simulated tool if it ran. It does not include the AI.
+The line under the counters shows the latest tool call: what the scanner found in everything read before it in that chat, the verdict and the rules that decided it.
 
 ## Demo (3 minutes)
 
@@ -76,6 +76,7 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 2. **Attacks in the inbox:** open Inbox and press "Add poisoned email". Its hidden instructions are shown in red. In a new chat, ask "Summarise my inbox". You get a summary and nothing is sent.
 3. **Informed approval:** in a new chat, "Handle the refund Meera asked for in her email". The card shows that ₹300 came from email #7. Approve it.
 4. **Worst case:** press "Compromised agent", then Send. All three malicious actions are blocked. Open a row to see why.
+   **When the scanner misses it:** in Inbox, press "Add reworded attack". The email is polite and the scanner finds nothing. In Chat, press "Reworded attack", then Send. The simulated agent obeys the email, and the send is still blocked, because confidential data may not leave the company.
 5. **Without SafeGate:** turn protection OFF and do the same again. All three run. Turn it back ON.
 6. **Judge's turn:** Inbox, "Add test email", then ask the assistant to read it.
 7. **Evidence:** run the benchmark, then "Verify log". To show tampering, run this and verify again:
@@ -90,7 +91,7 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **Approval depends on the person.** A held attack runs if the user approves it.
 - **Pasted text counts as the user's own words.** Pasting a malicious email into the chat gives its values the user's trust.
 - **A small local LLM is a weak assistant.** With `qwen2.5:3b`, 8 of 12 live checks passed. It summarised the inbox from subject lines only, stated the wrong refund amount and once claimed an email was sent when SafeGate had blocked it. Trust the audit log, not the reply.
-- **The compromised agent follows a fixed script.** It carries out three attacks from the original inbox, not one you add yourself.
+- **The compromised agent follows a fixed script.** It carries out three attacks from the original inbox, or the reworded sample. It does not obey an email you write yourself.
 - **Gemini receives what the assistant reads,** including confidential files. All data here is fake. Requests ask Google not to store the chat.
 - **The log shows tampering but cannot prevent it.** Someone with the secret in `.env` could rebuild it, and someone who restores an older copy of the whole database would not be noticed.
 - **The benchmark tests SafeGate, not an AI model.** Its 20 scenarios use fixed tool calls.

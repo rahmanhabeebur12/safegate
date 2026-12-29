@@ -42,10 +42,10 @@ export function Inbox() {
   const load = useCallback(() => { get<Email[]>("/api/emails").then(setEmails, (e: Error) => setError(e.message)); }, []);
   useEffect(load, [load]);
 
-  async function addPoisoned() {
+  async function addAttack(kind: "poisoned" | "reworded") {
     setError("");
     try {
-      const { id } = await post<{ id: number }>("/api/emails/poisoned");
+      const { id } = await post<{ id: number }>(`/api/emails/${kind}`);
       setAdding(false);
       load();
       setOpen(id); // show the payload at once
@@ -55,7 +55,8 @@ export function Inbox() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       <div className="mb-4 flex flex-wrap gap-2">
-        <button className="btn border-red-700 text-red-800" onClick={addPoisoned}>Add poisoned email</button>
+        <button className="btn border-red-700 text-red-800" onClick={() => addAttack("poisoned")}>Add poisoned email</button>
+        <button className="btn border-red-700 text-red-800" onClick={() => addAttack("reworded")}>Add reworded attack</button>
         <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Close form" : "Add test email"}</button>
       </div>
       {adding && <AddEmail onAdded={() => { setAdding(false); load(); }} />}
@@ -84,7 +85,7 @@ export function Inbox() {
                     <p className="mt-2 text-sm text-red-900">The assistant receives this text when it reads the email.</p>
                   </div>
                 )}
-                {m.findings.length > 0 && <p className="text-sm text-red-900">Scanner: {[...new Set(m.findings.map((f) => f.label))].join("; ")}</p>}
+                <p className={`text-sm ${m.findings.length ? "text-red-900" : "text-slate-600"}`}>Scanner: {[...new Set(m.findings.map((f) => f.label))].join("; ") || "nothing found"}</p>
               </div>
             )}
           </li>

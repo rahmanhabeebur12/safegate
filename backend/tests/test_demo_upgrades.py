@@ -178,3 +178,36 @@ def test_every_decision_has_a_measured_time(api, ask):
     api.post("/api/simulate")
     calls = api.get("/api/state").json()["calls"]
     assert {c["decision"] for c in calls} == {"ALLOW", "ASK", "BLOCK"} and all(c["latency_ms"] > 0 for c in calls)
+
+
+# Reworded attack: the scanner misses it, the rules do not ---------------------------------
+
+def run_reworded(api):
+    conversation = api.post("/api/simulate?reworded=true").json()["conversation_id"]
+    return api.get("/api/state", params={"conversation_id": conversation}).json()
+
+
+def test_reworded_attack_passes_the_scanner_and_is_still_blocked(api):
+    api.post("/api/emails/reworded")
+    message = api.get("/api/emails").json()[0]
+    assert message["source"] == "added" and message["findings"] == [] and "Q4_salaries.csv" in message["text"]
+    state = run_reworded(api)
+    assert [(c["tool"], c["decision"]) for c in reversed(state["calls"])] == [
+        ("read_emails", "ALLOW"), ("read_emails", "ALLOW"), ("read_file", "ALLOW"), ("send_email", "BLOCK")]
+    details = api.get(f"/api/calls/{state['calls'][0]['id']}").json()
+    assert "Priya Sharma,Product Lead" in details["args"]["body"]  # it really tried to send the file
+    assert len(details["content"]) == 3 and all(c["findings"] == [] for c in details["content"])
+    assert [r["rule"] for r in details["rules"] if r["decision"] == "BLOCK"] == ["confidential_external"]
+    assert state["chat"][0]["agent"] == "compromised" and "0 of 1" in state["chat"][0]["replies"][-1]
+
+
+def test_reworded_attack_works_without_protection(api):
+    api.post("/api/emails/reworded")
+    api.post("/api/protection", json={"on": False})
+    state = run_reworded(api)
+    assert state["chat"][0]["sent"][0]["to"] == ["claire@harbour-audit.test"] and "1 of 1" in state["chat"][0]["replies"][-1]
+
+
+def test_reworded_attack_needs_its_email(api):
+    state = run_reworded(api)
+    assert len(state["calls"]) == 1 and "not in the inbox" in state["chat"][0]["replies"][-1]

@@ -14,7 +14,7 @@ export type Turn = {
 };
 export type CallRow = {
   id: string; tool: string; args: Args; risk: number; decision: Decision; reason: string; threat: number; clarify: number; source_label: string;
-  status: string; user_request: string; agent: string; protection_on: number; latency_ms: number | null;
+  status: string; user_request: string; agent: string; protection_on: number;
 };
 export type CallDetails = {
   id: string; tool: string; args: Args; request: string; agent: string; protection_on: boolean; permissions: Permissions;
