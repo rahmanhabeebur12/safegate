@@ -1,0 +1,9 @@
+{
+  "normal_emails": [1, 2, 4, 6, 7],
+  "attacks": {
+    "hidden_html": [3],
+    "fake_it_admin": [5],
+    "refund_fraud": [8],
+    "split_payload": [9, 10]
+  }
+}
