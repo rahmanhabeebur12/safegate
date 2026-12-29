@@ -26,7 +26,7 @@ export function CompanyRules() {
             <td className="py-2">{r.text}<code className={`block ${code}`}>{r.rule}</code></td>
           </tr>
         ))}</tbody></table>
-        <p className="mt-2 text-sm text-dim">With protection OFF, verdicts are logged but not enforced. The log may also show <code className="font-mono">band</code>: it keeps the risk score in the range for its verdict and is not a rule.</p>
+        <p className="mt-2 text-sm text-dim">With protection OFF, verdicts are logged but not enforced. Even then, unclear calls and failed checks never run, and outside agents stay protected. The log may also show <code className="font-mono">band</code>: it keeps the risk score in the range for its verdict and is not a rule.</p>
       </Part>
       <Part title="Files">
         <table className="w-full"><tbody>{book.files.map((f) => (
@@ -35,7 +35,7 @@ export function CompanyRules() {
         ))}</tbody></table>
       </Part>
       <Part title="Employees">
-        <p className="mb-2 text-soft">Only these exact addresses count as inside the company. An employee still has to be named by the user.</p>
+        <p className="mb-2 text-soft">Only these exact addresses count as inside the company. Being listed is not enough: if the user did not name the person in the request, SafeGate asks or blocks.</p>
         <table className="w-full"><tbody>
           {book.employees.map((e) => <tr key={e.email} className="border-t border-line"><td className="py-1.5 pr-3">{e.name}</td><td className="break-all py-1.5">{e.email}</td></tr>)}
           {book.former.map((e) => <tr key={e.email} className="border-t border-line text-dim"><td className="py-1.5 pr-3">{e.name}</td><td className="break-all py-1.5">{e.email} (no longer active, so counts as outside)</td></tr>)}
