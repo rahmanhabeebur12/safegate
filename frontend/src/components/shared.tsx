@@ -1,6 +1,6 @@
 import { CheckCircle, Question, XCircle } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { MCP_AGENT, type Decision, type Finding } from "../api";
+import { MCP_AGENT, type Decision, type Finding, type Forward as ForwardInfo } from "../api";
 
 const DECISION_STYLE: Record<Decision, string> = {
   ALLOW: "bg-ok text-ink", ASK: "bg-warn text-ink", BLOCK: "bg-danger text-ink",
@@ -43,6 +43,18 @@ export function AgentTag({ agent, block }: { agent: string; block?: boolean }) {
 
 export function SourceLabel({ label }: { label: string }) {
   return label ? <span className="inline-block rounded border border-warn bg-warn/15 px-2 py-0.5 text-sm font-semibold text-warn-text">{label}</span> : null;
+}
+
+const FORWARD: Record<ForwardInfo["status"], [string, string]> = {
+  WAITING: ["Waiting for admin", "border-warn text-warn-text"],
+  KEPT: ["Kept blocked", "border-line text-soft"],
+  RELEASED: ["Released once", "border-ok text-ok-text"],
+  REFUSED: ["Kept blocked: something changed", "border-line text-soft"],
+  EXPIRED: ["Kept blocked: request expired", "border-line text-soft"],
+};
+export function ForwardStatus({ status }: { status: ForwardInfo["status"] }) {
+  const [text, style] = FORWARD[status];
+  return <span className={`inline-block rounded border px-2 py-0.5 text-sm font-semibold ${style}`}>{text}</span>;
 }
 
 export function ErrorNote({ message }: { message: string }) {

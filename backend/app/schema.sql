@@ -143,6 +143,19 @@ CREATE TABLE IF NOT EXISTS approvals (
     decided_at TEXT
 );
 
+-- Blocked calls the user forwarded to an admin. One per call.
+CREATE TABLE IF NOT EXISTS admin_requests (
+    id           TEXT PRIMARY KEY,
+    call_id      TEXT NOT NULL UNIQUE REFERENCES tool_calls (id),
+    args_hash    TEXT NOT NULL,
+    user_reason  TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL CHECK (status IN ('WAITING', 'KEPT', 'RELEASED', 'REFUSED', 'EXPIRED')),
+    created_at   TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    decided_at   TEXT,
+    admin_reason TEXT NOT NULL DEFAULT ''   -- or why it was refused or expired
+);
+
 -- No foreign keys: the log must stay readable and verifiable on its own.
 CREATE TABLE IF NOT EXISTS audit_log (
     seq          INTEGER PRIMARY KEY,

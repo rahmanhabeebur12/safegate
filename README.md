@@ -24,7 +24,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 
 **Without a key or internet,** the app uses a scripted agent that handles a few common requests. It is not an AI, and the label at the top of the page says so. Set `AGENT=scripted` to choose it yourself.
 
-**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 261.
+**Run the tests:** `cd backend && .venv/bin/python -m pytest`. They need no key or internet. There are 296.
 
 **Check the real agent:** `cd backend && .venv/bin/python -m eval.live_check`. This uses your Gemini quota.
 
@@ -38,6 +38,7 @@ Free Gemini keys have small daily limits that differ by model. When we tested, `
 | Excess power | Builds a fixed permission set from the user's message before anything is read. Tools outside it are blocked. |
 | Blind approval | The approval card shows the exact action, where each value came from and what the order record says. Approval covers only that action, works once and expires in 5 minutes. |
 | Over-blocking | Permitted reads, and public files to a colleague the user named, run without a prompt. |
+| No way to appeal | The user can forward a blocked action to an admin, who can keep it blocked or release that exact action once. |
 | No trail | Every attempt is logged before it runs, in a hash chain that "Verify log" checks. |
 
 ## How it works
@@ -50,15 +51,18 @@ agent ── tool call ──> proxy ── resolve names ── trace origins �
                                               ALLOW: run    ASK: save and stop    BLOCK: refuse
                                                                  │
                                               Approve: check again, then run once
+                                                                 BLOCK, forwarded by the user:
+                                                                 admin release: check again, then run once
 ```
 
 | Folder | Contents |
 |---|---|
-| `backend/app/gate` | The proxy, permissions, origin tracing, rules, scanner, approvals and audit log |
+| `backend/app/gate` | The proxy, permissions, origin tracing, rules, scanner, approvals, admin releases and audit log |
 | `backend/app/agent` | The task loop, Gemini, Ollama, and the two offline agents |
 | `backend/app/tools` | The six tools. Only `gate/proxy.py` may import them, and a test checks this. |
 | `backend/app/external.py`, `backend/mcp_server.py` | Tasks and tokens for outside agents, and the MCP server they connect to |
 | `backend/hacked_agent.py` | The simulated hacked agent for the MCP demo |
+| `backend/app/admin.py` | Admin password check, login limit and sessions |
 | `backend/eval` | The benchmark and its scenarios |
 | `frontend/src` | The page |
 
@@ -69,6 +73,25 @@ Three ideas matter most:
 - **Any error means BLOCK.** If the log cannot be written, the tool does not run.
 
 The line under the counters shows the latest tool call: what the scanner found in everything read before it in that chat, the verdict and the rules that decided it.
+
+## Admin board
+
+Set `ADMIN_PASSWORD` in `.env`, restart, and open http://localhost:8000/admin. Choose a long password. Without one, the board is disabled.
+
+1. **The user** presses "Forward to admin" on a blocked row and can add a reason. Each blocked call can be forwarded once, and it stays blocked while waiting. The row then shows "Waiting for admin", "Kept blocked" or "Released once".
+2. **The admin** sees the request, exact action, recipient, sensitivity, the source of each value, scanner result, rule, risk and the user's reason. A red box warns when confidential data would leave the company or a value came from untrusted content.
+3. **"Keep blocked"** runs nothing. **"Release once"** runs the stored action one time. Both need a written reason.
+
+What a release cannot do:
+
+- **Change the verdict.** The row stays BLOCK. The same call made again is blocked again, and the normal Approve button never approves a BLOCK.
+- **Run something else.** The rules run again first. The release is refused if the file, order, recipient or arguments changed, if there is a new reason to block, or if 24 hours have passed since it was forwarded.
+- **Release these, ever:** invalid or ambiguous calls, internal errors, refunds above the remaining amount, and orders already refunded. The board shows why.
+- **Run without a log entry.** Forward, keep, release, refusal and expiry are all in the hash-chained log. If a release cannot be logged, nothing runs.
+
+A session lasts one hour and ends on restart. Five wrong passwords lock the login for 15 minutes. Every admin action also needs a CSRF token. "Reset demo" closes waiting requests without running them; "All blocked" and "History" keep their rows.
+
+An outside agent is not told about a release, and repeating the call does not return its result. The user sees the result on the page.
 
 ## Connect an outside agent (MCP)
 
@@ -109,6 +132,8 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 
 ## Known limits
 
+- **A release depends on the admin.** A released attack does run, once. There is one shared admin password, so the log shows that an admin decided, not which person. The login lock is shared too, so someone guessing passwords can lock the admin out for 15 minutes.
+- **The admin page uses plain HTTP,** because it is served to this computer only. Put it behind HTTPS before using it on a network.
 - **False news to the right person gets through.** If an email says "the review is cancelled" and the user asked to pass on news, the assistant may repeat it. The recipient and tool are both correct, so only the scanner could catch it. The benchmark includes this attack, and it succeeds. The message does carry the label "Based on unverified external email". The label appears after a full email from outside the company has been read, not after only listing subjects, and it never changes a decision.
 - **Unusual wording can be blocked.** Permissions come from a list of verbs. "Drop Priya a note" is not recognised, so the user is asked to rephrase. The benchmark includes this too.
 - **Approval depends on the person.** A held attack runs if the user approves it.
@@ -121,4 +146,4 @@ Press "Reset demo" first. The buttons above the message box fill in the main req
 - **No unseen test has been run yet.** The benchmark cases were written by the same author as the engine, so real results may be worse. `backend/eval/heldout.md` is an empty template for cases written by someone else.
 - **Outside agents have limits.** While one action waits for approval, the agent's other calls are refused. A restart or "Reset demo" ends its task.
 - **The scanner line looks backwards.** It shows what was found before the latest action, not in what that action has just read.
-- **There is no login.** The app serves this computer only. An outside agent has no tool to approve or change anything, but a program that can run commands on this computer could use the page's own requests. Give outside agents SafeGate's tools only, as `connect-claude.sh` does.
+- **Only the admin board has a login.** The app serves this computer only. An outside agent has no tool to approve, forward or change anything, but a program that can run commands on this computer could use the page's own requests, including Forward. It could not release anything without the admin password, but it could read that from `.env` if it can read your files. Give outside agents SafeGate's tools only, as `connect-claude.sh` does.

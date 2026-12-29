@@ -12,11 +12,17 @@ export type Turn = {
   id: string; request: string; status: "RUNNING" | "WAITING" | "DONE" | "STOPPED"; agent: string; protection_on: boolean;
   permissions: Permissions; replies: string[]; sent: { to: string[]; subject: string; body: string; label: string }[]; clarify: string | null; hint: string | null;
 };
+export type Forward = {
+  id: string; args_hash: string; status: "WAITING" | "KEPT" | "RELEASED" | "REFUSED" | "EXPIRED"; user_reason: string; admin_reason: string;
+  created_at: string; expires_at: string; decided_at: string | null;
+};
 export type CallRow = {
+  forward: Forward | null; never_releasable: string;
   id: string; tool: string; args: Args; risk: number; decision: Decision; reason: string; threat: number; clarify: number; source_label: string;
   status: string; user_request: string; agent: string; protection_on: number;
 };
 export type CallDetails = {
+  forward: Forward | null; never_releasable: string; result: unknown;
   id: string; tool: string; args: Args; request: string; agent: string; protection_on: boolean; permissions: Permissions;
   origins: Origin[]; rules: Rule[]; risk: number; decision: Decision; reason: string; status: string; source_label: string; sensitivity: string;
   details: { customer?: string; paid?: string; remaining?: string; amount?: string; external?: string[] };
@@ -47,8 +53,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const get = <T,>(path: string) => request<T>(path);
-export const post = <T,>(path: string, body: unknown = {}) =>
-  request<T>(path, { method: "POST", headers: { "Content-Type": "application/json", "X-SafeGate": "ui" }, body: JSON.stringify(body) });
+export const post = <T,>(path: string, body: unknown = {}, csrf = "") =>
+  request<T>(path, { method: "POST", headers: { "Content-Type": "application/json", "X-SafeGate": "ui", ...(csrf && { "X-CSRF-Token": csrf }) }, body: JSON.stringify(body) });
+
+export type AdminRow = {
+  id: string; tool: string; args: Args; risk: number; reason: string; user_request: string; agent: string;
+  status: Forward["status"] | null; created_at: string | null; decided_at: string | null;
+};
+export type AdminBoard = { queue: AdminRow[]; blocked: AdminRow[]; history: AdminRow[] };
+export type AdminCall = CallDetails & { warnings: string[] };
+export type AdminSession = { enabled: boolean; csrf: string | null };
 
 export const MCP_AGENT = "External agent (MCP)";
 export type ExternalTask = { token: string; expires_at: string; permissions: Permissions };

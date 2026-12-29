@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { describe, get, toolName, type CallDetails, type CallRow } from "../api";
 import { OriginRows } from "./ApprovalCard";
+import { Forward } from "./Forward";
 import { AgentTag, DecisionBadge, ErrorNote, Highlighted, SourceLabel } from "./shared";
 
 const STATUS: Record<string, string> = {
@@ -10,9 +11,11 @@ const STATUS: Record<string, string> = {
 const EVENT: Record<string, string> = {
   DECISION: "Decision logged", EXECUTED: "Tool ran", APPROVED: "You approved", REJECTED: "You rejected", EXPIRED: "Approval expired",
   REFUSED: "Refused after re-check", FAILED: "Tool failed",
+  ADMIN_FORWARDED: "You forwarded it to admin", ADMIN_KEPT: "Admin kept it blocked", ADMIN_RELEASED: "Admin released it once",
+  ADMIN_REFUSED: "Release refused after re-check", ADMIN_EXPIRED: "Admin request expired",
 };
 
-function Step({ title, children }: { title: string; children: ReactNode }) {
+export function Step({ title, children }: { title: string; children: ReactNode }) {
   return <li className="border-l-4 border-line pl-3"><h4 className="font-semibold">{title}</h4>{children}</li>;
 }
 
@@ -46,6 +49,8 @@ function Trace({ id, status }: { id: string; status: string }) {
         <table className="mt-1"><tbody>{call.rules.map((r) => (
           <tr key={r.rule} className="align-top"><td className="pr-3 text-right tabular-nums">{r.points > 0 && "+"}{r.points}</td><td>{r.text}</td></tr>
         ))}</tbody></table>
+        {call.result != null && <><p className="mt-1 font-semibold">What the released read returned</p>
+          <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-card p-2 text-sm">{JSON.stringify(call.result, null, 2)}</pre></>}
         <p className="mt-1 text-sm text-dim">{call.events.map((e) => `Log row ${e.seq}: ${EVENT[e.event] ?? e.event}`).join(" · ")}</p>
       </Step>
     </ol>
@@ -71,6 +76,7 @@ export function AuditTable({ calls }: { calls: CallRow[] }) {
                 <span className="block break-words text-sm text-soft">{describe(c.tool, c.args)}</span>
                 {c.decision !== "ALLOW" && <span className="block text-sm text-dim">{c.reason}</span>}
                 <SourceLabel label={c.source_label} />
+                {c.decision === "BLOCK" && (c.status === "BLOCKED" || c.forward) && <Forward call={c} />}
               </td>
               <td className="p-2">
                 {STATUS[c.status] ?? c.status}

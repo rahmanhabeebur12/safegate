@@ -8,18 +8,18 @@ import sqlite3
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import config, external
+from app import admin, config, external
 from app.agent import loop, modes
 from app.agent.scripted import CompromisedAgent
 from app.db import connect, create_schema, transaction
-from app.gate import approvals, audit, proxy, scanner
-from app.gate.permissions import HINT
+from app.gate import approvals, audit, proxy, release, scanner
+from app.gate.permissions import HINT, READ_TOOLS
 from app.seed import reset_office, seed
 from eval import runner
 
@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI):
         proxy.set_protection(conn, True)  # always ON at startup
     conn.close()
     app.state.agent = config.make_agent()
+    admin.clear()
     yield
 
 
@@ -144,6 +145,7 @@ def simulate(conn: Db, background: BackgroundTasks, reworded: bool = False):
 def reset_demo(conn: Db):
     """Original office data, a new chat and protection ON. The audit log only grows."""
     loop.stop_all(conn, "The demo was reset, so this task was stopped.")
+    release.close_waiting(conn, "The demo was reset")
     proxy.set_protection(conn, True)
     reset_office(conn)
     with transaction(conn):
@@ -208,6 +210,122 @@ def _decide(conn, background, action):
     return outcome["for_agent"]
 
 
+# Admin board ------------------------------------------------------------------
+
+class ForwardBody(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+@app.post("/api/calls/{call_id}/forward")
+def forward_to_admin(call_id: str, body: ForwardBody, conn: Db):
+    """For the page only. No agent has a tool for this, and the MCP header is refused here."""
+    try:
+        release.forward(conn, call_id, body.reason.strip())
+    except release.ReleaseError as error:
+        raise HTTPException(409, str(error)) from None
+    return {"status": "WAITING"}
+
+
+SessionCookie = Annotated[str, Cookie(alias=admin.COOKIE)]
+
+
+def signed_in(token: SessionCookie = "") -> None:
+    try:
+        admin.session(token)
+    except admin.Denied as error:
+        raise HTTPException(error.status, str(error)) from None
+
+
+def admin_action(token: SessionCookie = "", x_csrf_token: Annotated[str, Header()] = "") -> None:
+    try:
+        admin.check_action(token, x_csrf_token)
+    except admin.Denied as error:
+        raise HTTPException(error.status, str(error)) from None
+
+
+class LoginBody(BaseModel):
+    password: str
+
+
+@app.post("/api/admin/login")
+def admin_login(body: LoginBody, request: Request):
+    try:
+        token, csrf = admin.login(body.password)
+    except admin.Denied as error:
+        raise HTTPException(error.status, str(error)) from None
+    response = JSONResponse({"enabled": True, "csrf": csrf})
+    response.set_cookie(admin.COOKIE, token, max_age=admin.SESSION_SECONDS, path="/api/admin", httponly=True,
+                        samesite="strict", secure=request.url.scheme == "https")
+    return response
+
+
+@app.get("/api/admin/session")
+def admin_session(token: SessionCookie = ""):
+    try:
+        return {"enabled": True, "csrf": admin.session(token)}
+    except admin.Denied as error:
+        return {"enabled": error.status != 503, "csrf": None}
+
+
+@app.post("/api/admin/logout", dependencies=[Depends(admin_action)])
+def admin_logout(token: SessionCookie = ""):
+    admin.logout(token)
+    response = JSONResponse({"csrf": None})
+    response.delete_cookie(admin.COOKIE, path="/api/admin")
+    return response
+
+
+@app.get("/api/admin/board", dependencies=[Depends(signed_in)])
+def admin_board(conn: Db):
+    """Everything ever blocked, newest first, including before a demo reset."""
+    release.expire_due(conn)
+    def rows(where: str, order: str) -> list[dict]:
+        return [{**dict(r), "args": json.loads(r["args_json"])} for r in conn.execute(
+            "SELECT c.id, c.tool, c.args_json, c.risk, c.reason, t.user_request, t.agent, r.status, r.created_at, r.decided_at"
+            " FROM tool_calls c JOIN tasks t ON t.id = c.task_id LEFT JOIN admin_requests r ON r.call_id = c.id"
+            f" WHERE {where} ORDER BY {order} LIMIT 200")]
+    return {"queue": rows("r.status = 'WAITING'", "r.created_at"),
+            "blocked": rows("c.decision = 'BLOCK' AND (c.status = 'BLOCKED' OR r.id IS NOT NULL)", "c.rowid DESC"),
+            "history": rows("r.status != 'WAITING'", "r.decided_at DESC")}
+
+
+@app.get("/api/admin/calls/{call_id}", dependencies=[Depends(signed_in)])
+def admin_call(call_id: str, conn: Db):
+    call = _call_details(conn, call_id)
+    if call is None or call["decision"] != "BLOCK":
+        raise HTTPException(404, "No such blocked action")
+    return {**call, "warnings": release.warnings(
+        call["tool"], call["sensitivity"], call["details"].get("external", []), call["origins"])}
+
+
+class KeepBody(BaseModel):
+    reason: str = Field(max_length=500)
+
+
+class ReleaseBody(KeepBody):
+    args_hash: str
+
+
+@app.post("/api/admin/requests/{request_id}/keep", dependencies=[Depends(admin_action)])
+def admin_keep(request_id: str, body: KeepBody, conn: Db):
+    return _admin_decide(conn, lambda: release.keep(conn, request_id, body.reason) or {"status": "kept"})
+
+
+@app.post("/api/admin/requests/{request_id}/release", dependencies=[Depends(admin_action)])
+def admin_release(request_id: str, body: ReleaseBody, conn: Db):
+    return _admin_decide(conn, lambda: release.release(conn, request_id, body.args_hash, body.reason))
+
+
+def _admin_decide(conn, action):
+    try:
+        release.expire_due(conn)
+        return action()
+    except release.ReleaseError as error:
+        raise HTTPException(409, str(error)) from None
+    except Exception as error:  # everything was rolled back, including the log rows
+        raise HTTPException(500, f"This could not be completed or logged, so nothing was run ({type(error).__name__})") from None
+
+
 @app.post("/api/benchmark")
 def benchmark():
     """Runs now, in throwaway databases. Nothing is stored or reused."""
@@ -219,29 +337,47 @@ def benchmark():
 @app.get("/api/state")
 def state(conn: Db, conversation_id: str = ""):
     loop.expire(conn)
+    release.expire_due(conn)
     # The screen counts from the last reset. Older rows stay in the database and the log.
     reset = conn.execute("SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'reset_after'").fetchone()
     after = (reset[0] if reset else 0,)
     counts = conn.execute(
         "SELECT COUNT(*) AS intercepted, COALESCE(SUM(threat), 0) AS threats,"
-        " COALESCE(SUM(status = 'BLOCKED' AND NOT clarify), 0) AS blocked,"
+        " COALESCE(SUM((status = 'BLOCKED' OR id IN (SELECT call_id FROM admin_requests)) AND NOT clarify), 0) AS blocked,"
         " COALESCE(SUM(clarify), 0) AS rephrase FROM tool_calls WHERE rowid > ?", after).fetchone()
     pending = conn.execute(
         "SELECT a.id, a.args_hash, a.expires_at, c.id AS call_id FROM approvals a JOIN tool_calls c ON c.id = a.call_id"
         " JOIN tasks t ON t.id = c.task_id WHERE a.status = 'PENDING' ORDER BY t.conversation_id = ? DESC, a.created_at LIMIT 1",
         (conversation_id,)).fetchone()
     calls = conn.execute(
-        "SELECT c.id, c.tool, c.args_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.source_label, c.latency_ms, c.status, t.user_request,"
+        "SELECT c.id, c.tool, c.args_json, c.rules_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.source_label, c.latency_ms, c.status, t.user_request,"
         " t.agent, t.protection_on, t.created_at FROM tool_calls c JOIN tasks t ON t.id = c.task_id"
         " WHERE c.rowid > ? ORDER BY c.rowid DESC LIMIT 100", after).fetchall()
     return {
         "protection_on": proxy.protection_on(conn), "agent": {"name": app.state.agent.name, "label": app.state.agent.label},
         "counters": dict(counts),
         "approval": {**dict(pending), "call": _call_details(conn, pending["call_id"])} if pending else None,
-        "calls": [{**dict(c), "args": json.loads(c["args_json"])} for c in calls],
+        "calls": [{**dict(c), "args": json.loads(c["args_json"]), **_admin_status(conn, c)} for c in calls],
         "chat": [_chat_turn(conn, t) for t in conn.execute(
             "SELECT * FROM tasks WHERE conversation_id = ? ORDER BY rowid", (conversation_id,)).fetchall()],
     }
+
+
+def _admin_status(conn, call) -> dict:
+    """Where a blocked call stands with the admin, and whether it could ever be released."""
+    if call["decision"] != "BLOCK":
+        return {"forward": None, "never_releasable": ""}
+    row = conn.execute("SELECT id, args_hash, status, user_reason, admin_reason, created_at, expires_at, decided_at"
+                       " FROM admin_requests WHERE call_id = ?", (call["id"],)).fetchone()
+    return {"forward": dict(row) if row else None, "never_releasable": release.why_not(json.loads(call["rules_json"]))}
+
+
+def _read_result(call, forward):
+    """What a released read returned. The agent's task is over, so the user sees it here."""
+    if not forward or forward["status"] != "RELEASED" or call["tool"] not in READ_TOOLS:
+        return None
+    output = json.loads(call["result_json"])
+    return [{k: v for k, v in item.items() if k != "body_html"} for item in output] if isinstance(output, list) else output
 
 
 def _chat_turn(conn, task) -> dict:
@@ -269,6 +405,7 @@ def _call_details(conn, call_id: str) -> dict | None:
     events = [{"event": r["event"], "ts": r["ts"], "seq": r["seq"], "payload": json.loads(r["payload_json"])}
               for r in conn.execute("SELECT * FROM audit_log WHERE call_id = ? ORDER BY seq", (call_id,))]
     decision = next((e["payload"] for e in events if e["event"] == "DECISION"), {})
+    status = _admin_status(conn, call)
     # Content read before this call was decided, in this chat.
     read = conn.execute(
         "SELECT kind, source_ref, text, sensitivity, findings_json FROM content_items"
@@ -280,6 +417,7 @@ def _call_details(conn, call_id: str) -> dict | None:
         "decision": call["decision"], "reason": call["reason"], "status": call["status"], "source_label": call["source_label"], "threat": bool(call["threat"]),
         "sensitivity": decision.get("sensitivity", ""), "details": decision.get("details", {}),
         "content": [{**dict(r), "findings": json.loads(r["findings_json"])} for r in read],
+        **status, "result": _read_result(call, status["forward"]),
         "events": [{k: e[k] for k in ("event", "ts", "seq")} | {"reason": e["payload"].get("reason", "")} for e in events],
     }
 
@@ -370,4 +508,9 @@ def add_reworded_email(conn: Db):
 
 
 if UI_DIR.exists():
+    @app.get("/admin")
+    @app.get("/admin/")
+    def admin_page():
+        return FileResponse(UI_DIR / "index.html")
+
     app.mount("/", StaticFiles(directory=UI_DIR, html=True))

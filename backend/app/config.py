@@ -19,6 +19,12 @@ def audit_secret() -> bytes:
     return secret.encode()
 
 
+def admin_password() -> str:
+    """Empty means the admin board is disabled."""
+    password = os.environ.get("ADMIN_PASSWORD", "")
+    return password if password.strip() else ""
+
+
 def gemini_agent():
     """Gemini, or None if there is no key."""
     from app.agent.gemini import GeminiAgent
