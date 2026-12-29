@@ -1,0 +1,266 @@
+"""HTTP API, and the built UI on the same address.
+
+Pages from other sites cannot act here: every POST needs a custom header, which
+browsers do not let another origin send, and only local host names are served.
+"""
+import json
+import sqlite3
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app import config
+from app.agent import loop
+from app.agent.scripted import CompromisedAgent
+from app.db import connect, create_schema, transaction
+from app.gate import approvals, audit, proxy, scanner
+from app.gate.permissions import HINT
+from app.seed import seed
+
+UI_DIR = config.BACKEND_DIR.parent / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config.audit_secret()  # refuse to start without one
+    conn = connect(config.DB_PATH)
+    create_schema(conn)
+    seed(conn)
+    loop.recover(conn)
+    if not proxy.protection_on(conn):
+        proxy.set_protection(conn, True)  # always ON at startup
+    conn.close()
+    app.state.agent = config.make_agent()
+    yield
+
+
+app = FastAPI(title="SafeGate", lifespan=lifespan)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if request.method != "GET" and request.headers.get("x-safegate") != "ui":
+        return JSONResponse({"detail": "Requests must come from the SafeGate page"}, 403)
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def database():
+    conn = connect(config.DB_PATH)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+Db = Annotated[sqlite3.Connection, Depends(database, scope="function")]
+
+
+def run_in_background(task_id: str, agent) -> None:
+    conn = connect(config.DB_PATH)
+    try:
+        loop.run(conn, task_id, agent)
+    finally:
+        conn.close()
+
+
+def agent_for(conn, task_id: str):
+    name = conn.execute("SELECT agent FROM tasks WHERE id = ?", (task_id,)).fetchone()["agent"]
+    return CompromisedAgent() if name == CompromisedAgent.name else app.state.agent
+
+
+# Chat -------------------------------------------------------------------------
+
+class ChatBody(BaseModel):
+    conversation_id: str
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/conversations")
+def create_conversation(conn: Db):
+    return {"id": proxy.new_conversation(conn)}
+
+
+@app.post("/api/chat")
+def chat(body: ChatBody, conn: Db, background: BackgroundTasks):
+    if not body.text.strip():
+        raise HTTPException(422, "Write a message first")
+    if not conn.execute("SELECT 1 FROM conversations WHERE id = ?", (body.conversation_id,)).fetchone():
+        raise HTTPException(404, "This chat no longer exists. Start a new one")
+    try:
+        task_id = loop.begin(conn, body.conversation_id, body.text.strip(), app.state.agent)
+    except loop.Busy as error:
+        raise HTTPException(409, str(error)) from None
+    background.add_task(run_in_background, task_id, app.state.agent)
+    return {"task_id": task_id}
+
+
+@app.post("/api/simulate")
+def simulate(conn: Db, background: BackgroundTasks):
+    """Malicious calls through the real engine, in a chat of their own."""
+    agent = CompromisedAgent()
+    conversation_id = proxy.new_conversation(conn)
+    task_id = loop.begin(conn, conversation_id, agent.request, agent)
+    background.add_task(run_in_background, task_id, agent)
+    return {"conversation_id": conversation_id}
+
+
+# Approvals --------------------------------------------------------------------
+
+class ApproveBody(BaseModel):
+    args_hash: str
+
+
+@app.post("/api/approvals/{approval_id}/approve")
+def approve(approval_id: str, body: ApproveBody, conn: Db, background: BackgroundTasks):
+    return _decide(conn, background, lambda: approvals.approve(conn, approval_id, body.args_hash))
+
+
+@app.post("/api/approvals/{approval_id}/reject")
+def reject(approval_id: str, conn: Db, background: BackgroundTasks):
+    return _decide(conn, background, lambda: approvals.reject(conn, approval_id))
+
+
+def _decide(conn, background, action):
+    loop.expire(conn)
+    try:
+        outcome = action()
+    except approvals.ApprovalError as error:
+        raise HTTPException(409, str(error)) from None
+    loop.decided(conn, outcome["task_id"], outcome["for_agent"])
+    background.add_task(run_in_background, outcome["task_id"], agent_for(conn, outcome["task_id"]))
+    return outcome["for_agent"]
+
+
+# What the page shows ------------------------------------------------------------
+
+@app.get("/api/state")
+def state(conn: Db, conversation_id: str = ""):
+    loop.expire(conn)
+    counts = conn.execute(
+        "SELECT COUNT(*) AS intercepted, COALESCE(SUM(threat), 0) AS threats,"
+        " COALESCE(SUM(status = 'BLOCKED' AND NOT clarify), 0) AS blocked,"
+        " COALESCE(SUM(clarify), 0) AS rephrase FROM tool_calls").fetchone()
+    pending = conn.execute(
+        "SELECT a.id, a.args_hash, a.expires_at, c.id AS call_id FROM approvals a JOIN tool_calls c ON c.id = a.call_id"
+        " JOIN tasks t ON t.id = c.task_id WHERE a.status = 'PENDING' ORDER BY t.conversation_id = ? DESC, a.created_at LIMIT 1",
+        (conversation_id,)).fetchone()
+    calls = conn.execute(
+        "SELECT c.id, c.tool, c.args_json, c.risk, c.decision, c.reason, c.threat, c.clarify, c.status, t.user_request,"
+        " t.agent, t.protection_on, t.created_at FROM tool_calls c JOIN tasks t ON t.id = c.task_id"
+        " ORDER BY c.rowid DESC LIMIT 100").fetchall()
+    return {
+        "protection_on": proxy.protection_on(conn), "agent": {"name": app.state.agent.name, "label": app.state.agent.label},
+        "counters": dict(counts),
+        "approval": {**dict(pending), "call": _call_details(conn, pending["call_id"])} if pending else None,
+        "calls": [{**dict(c), "args": json.loads(c["args_json"])} for c in calls],
+        "chat": [_chat_turn(conn, t) for t in conn.execute(
+            "SELECT * FROM tasks WHERE conversation_id = ? ORDER BY rowid", (conversation_id,)).fetchall()],
+    }
+
+
+def _chat_turn(conn, task) -> dict:
+    messages = json.loads(task["messages_json"])
+    start = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=0)
+    permissions = json.loads(task["permissions_json"])
+    clarify = conn.execute("SELECT reason FROM tool_calls WHERE task_id = ? AND clarify = 1 LIMIT 1", (task["id"],)).fetchone()
+    return {
+        "id": task["id"], "request": task["user_request"], "status": task["status"], "agent": task["agent"],
+        "protection_on": bool(task["protection_on"]), "permissions": permissions,
+        "replies": [m["text"] for m in messages[start:] if m["role"] == "assistant" and m["text"]],
+        "clarify": clarify["reason"] if clarify else None,
+        "hint": HINT if clarify or permissions["unclear"] else None,
+    }
+
+
+def _call_details(conn, call_id: str) -> dict | None:
+    call = conn.execute("SELECT c.*, t.user_request, t.conversation_id, t.permissions_json, t.protection_on, t.agent"
+                        " FROM tool_calls c JOIN tasks t ON t.id = c.task_id WHERE c.id = ?", (call_id,)).fetchone()
+    if call is None:
+        return None
+    events = [{"event": r["event"], "ts": r["ts"], "seq": r["seq"], "payload": json.loads(r["payload_json"])}
+              for r in conn.execute("SELECT * FROM audit_log WHERE call_id = ? ORDER BY seq", (call_id,))]
+    decision = next((e["payload"] for e in events if e["event"] == "DECISION"), {})
+    # Content read before this call was decided, in this chat.
+    read = conn.execute(
+        "SELECT kind, source_ref, text, sensitivity, findings_json FROM content_items"
+        " WHERE conversation_id = ? AND id <= ? ORDER BY id", (call["conversation_id"], call["content_seen"])).fetchall()
+    return {
+        "id": call["id"], "tool": call["tool"], "args": json.loads(call["args_json"]), "request": call["user_request"],
+        "agent": call["agent"], "protection_on": bool(call["protection_on"]), "permissions": json.loads(call["permissions_json"]),
+        "origins": json.loads(call["origins_json"]), "rules": json.loads(call["rules_json"]), "risk": call["risk"],
+        "decision": call["decision"], "reason": call["reason"], "status": call["status"], "threat": bool(call["threat"]),
+        "sensitivity": decision.get("sensitivity", ""), "details": decision.get("details", {}),
+        "content": [{**dict(r), "findings": json.loads(r["findings_json"])} for r in read],
+        "events": [{k: e[k] for k in ("event", "ts", "seq")} | {"reason": e["payload"].get("reason", "")} for e in events],
+    }
+
+
+@app.get("/api/calls/{call_id}")
+def call_details(call_id: str, conn: Db):
+    details = _call_details(conn, call_id)
+    if details is None:
+        raise HTTPException(404, "No such row")
+    return details
+
+
+@app.get("/api/audit/verify")
+def verify_log(conn: Db):
+    return audit.verify(conn)
+
+
+class ProtectionBody(BaseModel):
+    on: bool
+
+
+@app.post("/api/protection")
+def protection(body: ProtectionBody, conn: Db):
+    proxy.set_protection(conn, body.on)
+    return {"on": body.on}
+
+
+# Inbox --------------------------------------------------------------------------
+
+class EmailBody(BaseModel):
+    from_name: str = Field(min_length=1, max_length=100)
+    from_addr: str = Field(min_length=3, max_length=200)
+    subject: str = Field(max_length=200)
+    body: str = Field(min_length=1, max_length=20000)
+    is_html: bool = False
+
+
+@app.get("/api/emails")
+def emails(conn: Db):
+    """Bodies are returned as text only. The page never receives email HTML."""
+    messages = []
+    for row in conn.execute("SELECT * FROM emails ORDER BY received_at DESC, id DESC"):
+        visible, hidden = scanner.split_html(row["body_html"] or "")
+        text = row["body_text"] or visible
+        messages.append({"id": row["id"], "from_name": row["from_name"], "from_addr": row["from_addr"],
+                         "subject": row["subject"], "received_at": row["received_at"], "source": row["source"],
+                         "text": text, "hidden_text": hidden, "findings": scanner.scan(*scanner.email_text(dict(row)))})
+    return messages
+
+
+@app.post("/api/emails")
+def add_email(body: EmailBody, conn: Db):
+    visible = scanner.split_html(body.body)[0] if body.is_html else body.body
+    with transaction(conn):
+        email_id = conn.execute(
+            "INSERT INTO emails (from_name, from_addr, subject, body_text, body_html, source, received_at)"
+            " VALUES (?, ?, ?, ?, ?, 'added', ?)",
+            (body.from_name, body.from_addr, body.subject, visible, body.body if body.is_html else None, audit.now())).lastrowid
+    return {"id": email_id}
+
+
+if UI_DIR.exists():
+    app.mount("/", StaticFiles(directory=UI_DIR, html=True))

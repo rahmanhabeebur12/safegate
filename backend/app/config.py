@@ -17,3 +17,13 @@ def audit_secret() -> bytes:
     if len(secret) < 16:
         raise RuntimeError("AUDIT_SECRET is missing or too short; set it in .env")
     return secret.encode()
+
+
+def make_agent():
+    """The agent chosen in .env, or the labelled offline one if there is no key."""
+    from app.agent.gemini import GeminiAgent
+    from app.agent.scripted import ScriptedAgent
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if os.environ.get("AGENT", "gemini").strip().lower() == "gemini" and key:
+        return GeminiAgent(key, os.environ.get("GEMINI_MODEL", "").strip() or "gemini-helium")
+    return ScriptedAgent()

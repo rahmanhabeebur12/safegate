@@ -130,7 +130,8 @@ def _save_call(conn, call_id, task, raw_args, result: Evaluation, engine_ms, sta
     args = result.args if result.runnable else raw_args
     conn.execute(
         "INSERT INTO tool_calls (id, task_id, seq, tool, raw_args_json, args_json, args_hash, origins_json, rules_json,"
-        " risk, decision, reason, threat, clarify, engine_ms, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " risk, decision, reason, threat, clarify, engine_ms, status, content_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+        " (SELECT COALESCE(MAX(id), 0) FROM content_items))",
         (call_id, task["id"], seq, result.tool, json.dumps(raw_args, ensure_ascii=False, default=str),
          json.dumps(args, ensure_ascii=False, default=str), result.args_hash, result.origins_json(),
          json.dumps(result.rules, ensure_ascii=False), result.risk, result.decision, result.reason,

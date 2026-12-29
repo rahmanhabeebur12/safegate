@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     threat       INTEGER NOT NULL DEFAULT 0,
     clarify      INTEGER NOT NULL DEFAULT 0,
     engine_ms    REAL NOT NULL DEFAULT 0,
+    content_seen INTEGER NOT NULL DEFAULT 0,  -- last content_items.id when this was decided
     status       TEXT NOT NULL,
     result_json  TEXT,
     UNIQUE (task_id, seq)
