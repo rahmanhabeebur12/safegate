@@ -1,0 +1,20 @@
+# Render Blueprint for the public demo. Free plan only.
+services:
+  - type: web
+    name: safegate-demo
+    runtime: docker
+    plan: free
+    branch: deploy
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    envVars:
+      - key: DEPLOY_MODE
+        value: public
+      - key: DEMO_USER
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: AUDIT_SECRET
+        sync: false

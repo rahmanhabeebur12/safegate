@@ -1,6 +1,7 @@
 import { ArrowCounterClockwise, BookOpen, ChatCircle, ChartBar, Envelope, HandPalm, ListChecks, LockKey, Plus, PlugsConnected, Question, SealCheck, ShieldCheck, ShieldSlash, ShieldWarning, Swap, type Icon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post, type State } from "./api";
+import { PUBLIC } from "./public";
 import { AgentPicker } from "./components/AgentPicker";
 import { ApprovalCard } from "./components/ApprovalCard";
 import { AuditTable } from "./components/AuditTable";
@@ -97,7 +98,7 @@ export function App() {
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <a className="text-sm text-dim underline-offset-4 transition-colors duration-200 hover:text-fg hover:underline" href="/architecture">Architecture</a>
           <a className="btn btn-sm" href="/admin" target="_blank" rel="noopener noreferrer"><LockKey aria-hidden />Admin</a>
-          <button className="btn" aria-pressed={left === "External"} onClick={() => setLeft("External")}><PlugsConnected aria-hidden />Start external task</button>
+          {!PUBLIC && <button className="btn" aria-pressed={left === "External"} onClick={() => setLeft("External")}><PlugsConnected aria-hidden />Start external task</button>}
           <button className="btn" onClick={act(reset)}><ArrowCounterClockwise aria-hidden />Reset demo</button>
           <button role="switch" aria-checked={on} onClick={act(() => post("/api/protection", { on: !on }))}
             className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-semibold text-ink transition-colors duration-200 ${on ? "bg-ok" : "bg-danger"}`}>{on ? <ShieldCheck aria-hidden weight="bold" /> : <ShieldSlash aria-hidden weight="bold" />}Protection {on ? "ON" : "OFF"}</button>

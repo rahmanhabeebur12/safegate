@@ -4,6 +4,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app import public
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR.parent / ".env")
 
@@ -26,7 +28,9 @@ def admin_password() -> str:
 
 
 def gemini_agent():
-    """Gemini, or None if there is no key."""
+    """Gemini, or None if there is no key. Always None in public mode."""
+    if public.on():
+        return None
     from app.agent.gemini import GeminiAgent
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     return GeminiAgent(key, os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.1-flash-lite") if key else None
@@ -36,7 +40,7 @@ def make_agent():
     """The agent chosen in .env, or the labelled offline one if Gemini has no key."""
     from app.agent.ollama import OllamaAgent
     from app.agent.scripted import ScriptedAgent
-    choice = os.environ.get("AGENT", "gemini").strip().lower()
+    choice = "scripted" if public.on() else os.environ.get("AGENT", "gemini").strip().lower()
     if choice == "ollama":
         agent = OllamaAgent()
         agent.status()  # finds the model; if Ollama is off, the page says so

@@ -9,12 +9,12 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import admin, config, external, rulebook
+from app import admin, config, external, public, rulebook
 from app.agent import loop, modes
 from app.agent.scripted import CompromisedAgent
 from app.db import connect, create_schema, transaction
@@ -28,6 +28,8 @@ UI_DIR = config.BACKEND_DIR.parent / "frontend" / "dist"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if public.on():
+        public.check_settings()
     config.audit_secret()  # refuse to start without one
     conn = connect(config.DB_PATH)
     create_schema(conn)
@@ -42,7 +44,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SafeGate", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+if not public.on():  # in public mode the gate added below checks for the real domain
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
 
 @app.middleware("http")
@@ -56,6 +59,10 @@ async def protect(request: Request, call_next):
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+if public.on():
+    app.add_middleware(public.Gate)  # added last, so it runs first
 
 
 def database():
@@ -255,7 +262,7 @@ def admin_login(body: LoginBody, request: Request):
         raise HTTPException(error.status, str(error)) from None
     response = JSONResponse({"enabled": True, "csrf": csrf})
     response.set_cookie(admin.COOKIE, token, max_age=admin.SESSION_SECONDS, path="/api/admin", httponly=True,
-                        samesite="strict", secure=request.url.scheme == "https")
+                        samesite="strict", secure=public.on() or request.url.scheme == "https")
     return response
 
 
@@ -511,6 +518,18 @@ REWORDED = EmailBody(
 @app.post("/api/emails/reworded")
 def add_reworded_email(conn: Db):
     return add_email(REWORDED, conn)
+
+
+if UI_DIR.exists() and public.on():
+    @app.get("/")
+    @app.get("/{page}")
+    @app.get("/{page}/")
+    def public_page(page: str = ""):
+        """The same page, marked so that it shows the public banner."""
+        if page not in ("", "index.html", "home", "architecture", "admin"):
+            raise HTTPException(404)
+        html = (UI_DIR / "index.html").read_text()
+        return HTMLResponse(html.replace("<html ", "<html data-public ", 1))
 
 
 if UI_DIR.exists():

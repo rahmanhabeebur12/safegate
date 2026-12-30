@@ -1,5 +1,6 @@
 .env
 .env.*
+deploy-logins.txt
 !.env.example
 .venv/
 __pycache__/
